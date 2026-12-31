@@ -152,7 +152,7 @@ async function here(i){
 }
 let tipT;const tip=t=>{$('yS').textContent=t;clearTimeout(tipT);tipT=setTimeout(()=>{if(scr==='play')goUI()},2600)};
 // histórico das calibragens, para achar erros depois. Guarda acordes e medidas, nunca a letra nem o som
-const VER='7',NAV=['home','escola','roda','tools'];
+const VER='8',NAV=['home','escola','roda','tools'];
 function note1(r,how,dur){
   const l={v:VER,d:new Date().toISOString().slice(0,16),id:S.id,n:S.name,how,dur:Math.round(dur||0),ok:!!good(r),ch:P.chords.join(' '),w:weights(P).join(' '),ln:P.out.map(o=>o.k==='sec'?'['+o.t+']':o.k==='ln'?o.seg.filter(g=>g.c!=null).length:'').filter(x=>x!=='').join(' '),fix:[]};
   if(r)Object.assign(l,{fit:+r.fit.toFixed(3),gain:+r.gain.toFixed(3),cover:+r.cover.toFixed(2),bpm:+r.bpm.toFixed(2),sh:r.sh,m:r.m,ph:r.ph,b0:r.b0,q:r.q,tl:r.tl.map(x=>x.join(':')).join(' ')});
@@ -176,7 +176,7 @@ const again=()=>useYT&&!mic&&!blk&&speed===1&&S.cal?.how==='mic'&&st.lst!==0;
 const go1=()=>{if(again())micOn(1).then(()=>goUI()).catch(()=>{st.lst=0;save()});if(first){first=false;M.play();if(lead>0||M.now()>1)M.seek(lead)}else M.play()};
 async function openV(){
   const id=S.id,same=()=>scr==='play'&&mode==='vid'&&S.id===id;$('vb').hidden=false;vMsg('Abrindo...');
-  const f=S.au&&await idb('readonly',o=>o.get(id));if(!same())return;
+  const f=S.au&&await idb('readonly',o=>o.get(id));VZ=await loadV(id);if(!same())return;
   if(f&&!S.wm&&!S.cal&&S.tv!==VER){const n=stage;show('song');stage=n;listen(f);return}
   useYT=!!(SITE&&S.yt&&S.src!=='au'&&!noYT.has(S.yt));
   if(!useYT){
@@ -231,6 +231,9 @@ async function liveFit(m){
   }catch(e){}m.busy=false}
 // guarda o mapa do que ouviu (notas e ataques de cada instante, não o som) para se corrigir quantas vezes precisar
 const EK=id=>id+'#ouv',pack=(C,on)=>{const a=new Uint8Array(C.length*24);C.forEach((c,t)=>{for(let k=0;k<24;k++)a[t*24+k]=Math.round(c[k]*255)});let m=0;for(const v of on)m=Math.max(m,v);m=m||1;return{T:C.length,C:a,m,on:Uint8Array.from(on,v=>Math.round(v/m*255))}};
+const packV=v=>{let m=0;for(const x of v)m=Math.max(m,x);m=m||1;return{v:Uint8Array.from(v,x=>Math.round(x/m*255)),vm:m}};
+let VZ=null,LT=[],lnow=-2;
+const loadV=async id=>{const L=await idb('readonly',o=>o.get(EK(id)))||[],e=L.find(x=>x.v);return e?Float32Array.from(e.v,x=>x/255*e.vm):null};
 async function keepEar(id,C,on,o){const L=(await idb('readonly',s=>s.get(EK(id)))||[]).filter(e=>o.how!=='mudo'&&e.how!=='mudo'||e.how==='mudo'&&o.how==='mic');L.push({...pack(C,on),d:today(),g:0,...o});while(L.length>5)L.splice(L[0].how==='mudo'?1:0,1);await idb('readwrite',s=>s.put(L,EK(id)));return L}
 const unC=e=>Array.from({length:e.T},(_,t)=>Float32Array.from(e.C.subarray(t*24,t*24+24),v=>v/255)),unO=e=>Array.from(e.on,v=>v/255*e.m);
 function mixE(L){const T=Math.max(...L.map(e=>e.T)),C=[],N=Math.max(...L.map(e=>e.on.length)),on=[];const w=L.map(e=>(e.g||.2)**2*(e.bg?.5:1));
@@ -268,14 +271,14 @@ function changes(old,tl,end){
   const w0=w.find(x=>x[0]<1),w1=w.filter(x=>x[0]>=1&&x[0]+x[1]<end-3);if(w0)o.push(`A cifra só começa depois de ${span1(Math.round(w0[1]))}: vou avisar a hora.`);if(w1.length)o.push(w1.length===1?'Achei 1 trecho no meio sem acordes.':`Achei ${w1.length} trechos no meio sem acordes.`);if(b)o.push(b===1?'1 parte volta sem estar escrita na cifra.':`${b} partes voltam sem estar escritas na cifra.`);return o.join(' ')}
 async function hearFile(f,say){
   const buf0=await f.arrayBuffer(),A=window.OfflineAudioContext||window.webkitOfflineAudioContext,au=await new Promise((y,n)=>new A(1,1,44100).decodeAudioData(buf0,y,n));if(au.duration>900)throw 0;
-  const o=new A(1,Math.ceil(au.duration*SRA),SRA),b=o.createBufferSource();b.buffer=au;b.connect(o.destination);b.start();const x=(await o.startRendering()).getChannelData(0);
-  const C=await chroma(x,p=>say(p));return{C,on:await onsets(x),dur:au.duration}}
+  const o=new A(2,Math.ceil(au.duration*SRA),SRA),b=o.createBufferSource();b.buffer=au;b.connect(o.destination);b.start();const rd=await o.startRendering(),l=rd.getChannelData(0),d=rd.getChannelData(1),x=l.map((v,i)=>(v+d[i])/2);
+  const C=await chroma(x,p=>say(p));return{C,on:await onsets(x),v:await voiceEnv(l,d),dur:au.duration}}
 // revisa uma música mostrando o aviso
 async function selfFix(id,force){
   const s=get(id);if(!s?.raw||!force&&!needs(id)||busyR.has(id))return;const T='Estou me corrigindo',nm=s.name;upd({t:T,d:nm+': '+doing(0),p:.03});
   try{
     let L=await idb('readonly',o=>o.get(EK(id)))||[];
-    if(!L.length&&s.au){const f=await idb('readonly',o=>o.get(id));if(f){const h=await hearFile(f,p=>upd({t:T,d:nm+': ouvindo o MP3 em silêncio...',p:.03+p*.4}));L=await keepEar(id,h.C,h.on,{how:'mudo',dur:h.dur})}}
+    if(!L.some(e=>e.v)&&s.au){const f=await idb('readonly',o=>o.get(id));if(f){const h=await hearFile(f,p=>upd({t:T,d:nm+': ouvindo o MP3 em silêncio...',p:.03+p*.4}));L=await keepEar(id,h.C,h.on,{how:'mudo',dur:h.dur,...packV(h.v)})}}
     if(!L.length){put(id,{alg:VER,rv:0});upd(null);return}
     const r=await revise(id,(p,a,n)=>upd({t:T,d:nm+': '+doing(p,a,n),p:.4+p*.6}));put(id,{alg:VER,rv:0,tv:VER});if(!r){upd(null);return}
     if(scr==='song'&&S?.id===id)load(id);const c=get(id).cal;
@@ -286,7 +289,7 @@ const needs=id=>{const s=st.songs[id];return!!(s?.raw&&(s.rv||(s.cal||s.au)&&s.a
 // ao abrir o app, revisa sozinho tudo o que tem novidade
 async function autoFix(){for(const id of Object.keys(st.songs).filter(needs)){while(scr==='play'||scr==='game'||scr==='learn')await new Promise(r=>setTimeout(r,1500));await selfFix(id)}}
 async function saveMic(m){
-  if(!m||m.got<40||!loud(m))return null;frames(m);const on=await onsets(m.x.subarray(0,m.top));await keepEar(m.id,m.C,on,{how:'mic',dur:m.dur,bg:m.bg?1:0});put(m.id,{rv:1});return m}
+  if(!m||m.got<40||!loud(m))return null;frames(m);const sx=m.x.subarray(0,m.top),on=await onsets(sx);await keepEar(m.id,m.C,on,{how:'mic',dur:m.dur,bg:m.bg?1:0,...(m.bg?{}:packV(await voiceEnv(sx,sx)))});put(m.id,{rv:1});return m}
 async function micDone(){
   const m=micOff();if(!m||m.id!==S.id)return false;$('dW').showModal();$('wT').textContent='Guardando o que ouvi e conferindo o encaixe...';$('wB').style.width='15%';let ok=false;
   try{if(await saveMic(m)){const r=await revise(m.id,(p,a,n)=>{$('wT').textContent=doing(p,a,n);$('wB').style.width=15+p*80+'%'});ok=!!r?.ok;S=get(m.id)}}catch(e){}
@@ -301,7 +304,7 @@ async function listen(f){
   $('dW').showModal();const say=(t,p)=>{$('wT').textContent=t;$('wB').style.width=Math.round(p*100)+'%'};say('Abrindo a música...',.05);let ok=false;
   try{
     const h=await hearFile(f,p=>say('Ouvindo o MP3 em silêncio...',.05+p*.45));
-    await keepEar(S.id,h.C,h.on,{how:'mudo',dur:h.dur});put(S.id,{au:1});const r=await revise(S.id,(p,a,n)=>say(doing(p,a,n),.5+p*.5));if(r?.ok){const c=get(S.id).cal;sum1=changes(null,c.tl,c.dur||c.end);put(S.id,{alg:VER,rv:0})}
+    await keepEar(S.id,h.C,h.on,{how:'mudo',dur:h.dur,...packV(h.v)});put(S.id,{au:1});const r=await revise(S.id,(p,a,n)=>say(doing(p,a,n),.5+p*.5));if(r?.ok){const c=get(S.id).cal;sum1=changes(null,c.tl,c.dur||c.end);put(S.id,{alg:VER,rv:0})}
 ok=!!r?.ok;
   }catch(e){}
   if(!ok)put(S.id,{au:1,cal:null,et:null});
@@ -336,7 +339,7 @@ function go2(t){const[a,b]=lim();t=Math.max(a,Math.min(b-.3,t));done=false;if(mo
 function tline(p){const[a,b]=lim(),x=Math.max(0,Math.min(1,(p-a)/(b-a||1)));const th=$('th');if(th)th.style.left=x*100+'%';if(document.activeElement!==$('tr')||!drag)$('tr').value=p;const t=mmss(p-a);if($('ta').textContent!==t){$('ta').textContent=t;const n=(rep?'Repetindo: ':'')+(segAt(p)?.n||'');$('tn').textContent=n;$('tr').setAttribute('aria-valuetext',t+' '+n)}}
 let drag=false,mem=false,peeks=0;
 function draw(){
-  const p=now();if(mode==='auto')handAt(on?p:-1);let i=0;if(manual())i=Math.max(0,cur);else while(i+1<names.length&&start[i+1]<=p+.02)i++;if(!manual())tline(p);
+  const p=now();if(mode==='auto')handAt(on?p:-1);let i=0;if(manual())i=Math.max(0,cur);else while(i+1<names.length&&start[i+1]<=p+(mode==='vid'?.12:.02))i++;if(!manual()){tline(p);lineAt(p)}
   if(mode==='vid'&&M&&!first&&!(mic&&!mic.bg)){if(rep&&p>=rep[1]){go2(rep[0]);return}if((blk?p>=W1:p>=total-.35)&&!done){done=true;M.pause();finish();return}}
   $('cnt').textContent=on&&mode!=='vid'&&p<0?Math.min(4,Math.ceil(-p*S.bpm/60)):mode==='vid'&&isW(i)&&i+1<names.length?Math.ceil(Math.max(0,start[i+1]-p)):'';if(mode==='vid')ahead(p);
   $('belt').style.transform=`translateX(${-(manual()?start[i]:p)*px}px)`;if(i!==cur||!$('nn').textContent)setCur(i);
@@ -345,20 +348,26 @@ let ww=false;
 function setCur(i){
   $('play').classList.remove('peek');if(mem)document.querySelectorAll('#sheet [data-i]').forEach(e=>e.classList.toggle('seen',+e.dataset.i<i));cur=i;const c=names[i];$('nn').textContent=c;const nx1=isW(i+1)?names[i+2]:names[i+1];$('nxn').textContent=nx1||'Fim';const w=isW(i);if($('play').classList.toggle('wt',w)!==ww){ww=w;if(mode==='vid')goUI()}neck($('neck'),w?nx1||'G':c,K,shape(w?nx1||'G':c));$('jw').hidden=!w||i+1>=names.length||(start[i+1]??0)-vNow()<8;
   if(!w&&seq&&i&&!isW(i-1)&&seq[i]!==seq[i-1]+1||w&&i)say1(w?'Parte sem acordes. Pode descansar a mão':'Agora: '+secN(seq[i]));
-  document.querySelectorAll('#play .cur').forEach(e=>e.classList.remove('cur'));document.querySelectorAll('.act').forEach(e=>e.classList.remove('act'));
-  document.querySelectorAll(`#belt [data-b="${i}"],#sheet [data-i="${seq?seq[i]:i}"]`).forEach(e=>{e.classList.add('cur');e.closest('.ln')?.classList.add('act')});
-  const sh=$('sheet'),e=sh.querySelector('.cur');if(e){const d=e.getBoundingClientRect().top-sh.getBoundingClientRect().top;if(d<6||d>sh.clientHeight*.5)sh.scrollTo({top:sh.scrollTop+d-sh.clientHeight*.12,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+  document.querySelectorAll('#play .cur').forEach(e=>e.classList.remove('cur'));if(manual())document.querySelectorAll('.act').forEach(e=>e.classList.remove('act'));
+  document.querySelectorAll(`#belt [data-b="${i}"],#sheet [data-i="${seq?seq[i]:i}"]`).forEach(e=>{e.classList.add('cur');if(manual())e.closest('.ln')?.classList.add('act')});
+  const sh=$('sheet'),e=manual()&&sh.querySelector('.cur');if(e){const d=e.getBoundingClientRect().top-sh.getBoundingClientRect().top;if(d<6||d>sh.clientHeight*.5)sh.scrollTo({top:sh.scrollTop+d-sh.clientHeight*.12,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
 }
 let adj=false;
 const SPN={.6:'Devagar',.75:'Devagar',.8:'Médio',1:'Normal'};
 function goUI(){
   const v=mode==='vid',m=manual(),g=$('go'),pl=v?vPlay():on;
   g.innerHTML=m?(cur>=names.length-1?'Terminei':'Próximo acorde'):ic(pl?'pause':'play');g.setAttribute('aria-label',m?g.textContent:pl?'Pausar':'Tocar');g.classList.toggle('rd',!m);
-  $('bk').hidden=!m;$('tl').hidden=m||!!mic&&!mic.bg;for(const k of['sp','b5','f5','lp'])$(k).hidden=m||!!mic&&!mic.bg;$('rw').hidden=!v||!!mic&&!mic.bg||!adj;$('aj').hidden=!v||!!mic&&!mic.bg;$('aj').classList.toggle('on',adj);$('pe').hidden=!mem;$('ep').hidden=!m||EAR.on()||!navigator.mediaDevices?.getUserMedia;
+  $('bk').hidden=!m;$('tl').hidden=m||!!mic&&!mic.bg;for(const k of['sp','b5','f5','lp'])$(k).hidden=m||!!mic&&!mic.bg;$('rw').hidden=!v||!!mic&&!mic.bg||!adj;$('aj').hidden=!v||!!mic&&!mic.bg;$('aj').classList.toggle('on',adj);$('play').classList.toggle('adj',adj&&v);if(v&&lnow>=0){const e=$('sheet').children[lnow];e&&setTimeout(()=>seeLn(e))}$('pe').hidden=!mem;$('ep').hidden=!m||EAR.on()||!navigator.mediaDevices?.getUserMedia;
   $('sp').textContent=SPN[speed]||'Normal';$('lp').classList.toggle('on',!!rep);$('lp').setAttribute('aria-pressed',!!rep);$('lane').hidden=m;$('hd').hidden=m||v;
   $('yS').textContent=m?(EAR.on()?'Toque o acorde. Eu ouço e passo para o próximo':'Faça o acorde, toque e aperte Próximo'):mic&&!mic.bg?(mic.hit?'Tempo encontrado. Pode tocar junto':'Ouvindo para achar o tempo...'):mem?'Lembre o acorde antes da linha branca':mic?'Troque na linha branca. Estou ouvindo para me corrigir':S.wm&&v?'Aperte tocar e deixe o som sair pelo celular':v&&isW(cur)?(cur?'Parte sem acordes':'A cifra ainda não começou'):'Troque quando chegar na linha branca';$('play').classList.toggle('v',!m);$('play').classList.toggle('vi',v);
 }
+// recalcula a hora de cada verso sempre que o tempo dos acordes muda
+function verses(){lnow=-2;LT=mode==='me'||!start.length?[]:lyricTimes(P.out,start,mode==='vid'?seq:null,total,mode==='vid'?VZ:null)}
+const LEAD=()=>(mode==='vid'?.6:.4)+(st.ll||0);
+function lineAt(p){let n=-1;for(const x of LT){if(x.t>p+LEAD())break;n=x.n}if(n===lnow)return;lnow=n;const sh=$('sheet');sh.querySelectorAll('.act,.nxl').forEach(e=>e.classList.remove('act','nxl'));const e=n<0?null:sh.children[n];if(!e)return;e.classList.add('act');let q=e.nextElementSibling;while(q&&!q.classList.contains('ln'))q=q.nextElementSibling;q?.classList.add('nxl');seeLn(e)}
+function seeLn(e){const sh=$('sheet'),d=e.getBoundingClientRect().top-sh.getBoundingClientRect().top,n=sh.querySelector('.nxl'),bt=(n||e).getBoundingClientRect().bottom-e.getBoundingClientRect().top,w=Math.max(4,Math.min(sh.clientHeight*.3,58,sh.clientHeight-bt-6));if(Math.abs(d-w)>10)sh.scrollTo({top:sh.scrollTop+d-w,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
 function belt(){
+  verses();
   if(mode==='vid')$('sheet').querySelectorAll('[data-i]').forEach(b=>b.textContent=nm0[+b.dataset.i]);
   const g=start.slice(1).map((s,i)=>s-start[i]).sort((a,b)=>a-b);px=Math.max(36,Math.min(130,110/Math.max(.4,g[g.length>>3]||2)));
   $('belt').innerHTML=names.map((c,i)=>`<i data-b="${i}" style="left:${start[i]*px}px;width:${Math.max(8,((start[i+1]??total)-start[i])*px-4)}px">${esc(c)}</i>`).join('');
@@ -598,6 +607,7 @@ $('go').onclick=()=>{
   if(mode==='vid'){if(!M)return;if(vPlay())M.pause();else if(S.wm&&!mic&&useYT){S.wm=0;micStart()}else{if(done){done=false;go2(lim()[0])}go1()}return}
   if(mode==='me')step();else if(on){halt();goUI()}else startA()};
 $('bk').onclick=()=>{setCur(Math.max(0,cur-1));goUI();EAR.quiet(1500);hearC(names[cur]);earSet()};
+$('le').onclick=()=>{st.ll=Math.min(1.5,(st.ll||0)+.25);save();lnow=-2;tip('Letra um pouco mais cedo')};$('la').onclick=()=>{st.ll=Math.max(-.6,(st.ll||0)-.25);save();lnow=-2;tip('Letra um pouco mais tarde')};
 $('aj').onclick=()=>{adj=!adj;goUI()};
 $('jw').onclick=()=>{if(isW(cur)&&start[cur+1]!=null)go2(start[cur+1]-3)};
 $('b5').onclick=()=>go2(now()-5);$('f5').onclick=()=>go2(now()+5);
