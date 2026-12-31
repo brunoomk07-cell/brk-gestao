@@ -1,5 +1,5 @@
 // Escuta a gravação e descobre em que segundo cada acorde da cifra entra.
-const DEF={OF0:0,OF1:0,BE0:5,BA:.5,PH:2,DW:1.1,HF:.1,LN:3,IN:14,ST:6,AN:9};
+const DEF={OF0:0,OF1:0,BE0:5,BA:.5,PH:2,DW:1.1,HF:.1,LN:3,IN:14,ST:6,AN:9,QS:.74,QM:.66,QA:8,QB:12,QG:2.4,GA:.93,GE:2.2};
 const SRA=11025,FN=4096,HOP=2048;
 function fftMag(x,off,win,re,im){
   const N=FN;for(let i=0;i<N;i++){re[i]=(x[off+i]||0)*win[i];im[i]=0}
@@ -50,7 +50,7 @@ function blocks(P,LN,IN){const s=[],N=P.chords.length;let big=true,nm='';for(con
 // Encaixe: percorre a música batida a batida, podendo repetir trechos e passar por partes sem cifra.
 // Devolve {tl:[[segundo, índice do acorde]], sh, conf, bpm, bd:[tempos por acorde], end}
 async function fit(P,x,C,o={}){
-  const {OF0,OF1,BE0,BA,PH,DW,HF,LN,IN,ST,AN}={...DEF,...o};const ch=P.chords,N=ch.length,w0=o.w||weights(P),dt=HOP/SRA,{b:bt,p}=beats(o.on||await onsets(x),o.bpm),T=bt.length-1;if(T<16||N<2)return null;
+  const {OF0,OF1,BE0,BA,PH,DW,HF,LN,IN,ST,AN,GA,GE}={...DEF,...o};const ch=P.chords,N=ch.length,w0=o.w||weights(P),dt=HOP/SRA,{b:bt,p}=beats(o.on||await onsets(x),o.bpm),T=bt.length-1;if(T<16||N<2)return null;
   // notas de cada batida, descontando o que soa o tempo todo (voz, percussão)
   const avg=new Float32Array(24);C.forEach(c=>c.forEach((v,k)=>avg[k]+=v/C.length));
   const unit=(v,z)=>{let m=0,q=0;for(let k=z;k<z+12;k++)m+=v[k]/12;for(let k=z;k<z+12;k++){v[k]-=m;q+=v[k]*v[k]}q=Math.sqrt(q);for(let k=z;k<z+12;k++)v[k]/=q||1;return q};
@@ -59,10 +59,10 @@ async function fit(P,x,C,o={}){
   const Z=Q.map(q=>q?Math.log(VOC.reduce((s,v)=>s+Math.exp(BE*dot(v,q)),0)):0),{a:A,z:E,I:IT}=blocks(P,LN,IN);
   const run=(sh,m,ch=P.chords,ph=-1)=>{const DC=(d,w)=>{const a=Math.log(d/w)**2,b=Math.log(2*d/w)**2+HF;return DW*Math.min(a,b)},odd=s=>ph>=0&&(s&1)!==ph?PH:0;
     const u={};ch.forEach(c=>u[c]??=(()=>{const v=o.tp?.[c]||tmpl(c,sh),p=new Float64Array(T+1);for(let t=0;t<T;t++)p[t+1]=p[t]+(Q[t]?Z[t]-BE*dot(v,Q[t]):LV);return p})());
-    const g=LV*.93,GI=2.2,full=w0.reduce((x,y)=>x+y,0)*m/T,J=full>.75&&!o.part?14:full>.5?7:3.4,D=Array.from({length:T+1},()=>new Float64Array(N).fill(1e9)),B=Array.from({length:T+1},()=>new Int32Array(N)),F=Array.from({length:T+1},()=>new Int32Array(N)),bestE=new Float64Array(T+1).fill(1e9),be=new Int32Array(T+1).fill(-1),G=new Float64Array(T+1),gb=new Int32Array(T+1).fill(-1);
+    const g=LV*GA,GI=GE,full=w0.reduce((x,y)=>x+y,0)*m/T,J=full>.75&&!o.part?14:full>.5?7:3.4,D=Array.from({length:T+1},()=>new Float64Array(N).fill(1e9)),B=Array.from({length:T+1},()=>new Int32Array(N)),F=Array.from({length:T+1},()=>new Int32Array(N)),bestE=new Float64Array(T+1).fill(1e9),be=new Int32Array(T+1).fill(-1),G=new Float64Array(T+1),gb=new Int32Array(T+1).fill(-1);
     G[0]=0;const an=new Map();for(const[t,i]of o.an||[]){let b=0;for(let k=0;k<=T;k++)if(Math.abs(bt[k]-t)<Math.abs(bt[b]-t))b=k;if(Math.abs(bt[b]-t)<1)an.set(b,i)}
     for(let t=0;t<=T;t++){
-      if(t){G[t]=G[t-1]+g;gb[t]=-2;
+      if(t){G[t]=G[t-1]+g-(o.gb?o.gb[t-1]:0);gb[t]=-2;
         for(let i=0;i<N;i++){const w=Math.max(1,w0[i]*m),hi=Math.min(t,Math.ceil(w*2)+1),pr=u[ch[i]];let mn=1e9,d0=0,fr=0;
           for(let d=1;d<=hi;d++){const s=t-d;let e=i?D[s][i-1]:1e9,f=-1;const st=A[i];if(st<9){const j=bestE[s]+J+st+IT[i];if(j<e){e=j;f=-3}const q=G[s]+st*.6+(s<40?0:IT[i])+(i?1.5+Math.max(0,J-5)*.6+(s<40&&!o.part?ST:0):0);if(q<e){e=q;f=-4}}
             const c=e+pr[t]-pr[s]+DC(d,w)+(an.has(s)?(an.get(s)===i?-AN:AN):odd(s));if(c<mn){mn=c;d0=d;fr=f}}
@@ -85,19 +85,33 @@ async function fit(P,x,C,o={}){
     const d=R.B[t][k],f=R.F[t][k];S.push([t-d,k,d]);t-=d;if(f===-1)k=k-1;else if(f===-3)k=R.be[t];else k=-1}
   S.reverse();let cost=0,n=0;for(const[s,i,d]of S){cost+=R.u[ch[i]][s+d]-R.u[ch[i]][s];n+=d}
   const bd=ch.map((_,i)=>{const v=S.filter(x=>x[1]===i).map(x=>x[2]).sort((a,b)=>a-b);return v.length?v[v.length>>1]:0});
-  return{Q,S,T,p:60/p,tl:S.map(([s,i])=>[+bt[s].toFixed(2),i]),end:S.length?bt[S[S.length-1][0]+S[S.length-1][2]]:0,sh:R.sh,m:R.m,conf:n?1-cost/n/LV:0,gain:(nul-R.c)/T,ph:R.ph,q:Q.map(v=>v?Array.from(v,a=>String.fromCharCode(77+Math.round(Math.max(-1,Math.min(1,a))*12))).join(''):'').join(' '),b0:+bt[0].toFixed(2),fit:1-R.c/T/LV,cover:n/T,bpm:60/p,bd};
+  return{Q,S,T,p:60/p,tl:rests(S,bt),end:S.length?bt[S[S.length-1][0]+S[S.length-1][2]]:0,sh:R.sh,m:R.m,conf:n?1-cost/n/LV:0,gain:(nul-R.c)/T,ph:R.ph,q:Q.map(v=>v?Array.from(v,a=>String.fromCharCode(77+Math.round(Math.max(-1,Math.min(1,a))*12))).join(''):'').join(' '),b0:+bt[0].toFixed(2),fit:1-R.c/T/LV,cover:n/T,bpm:60/p,bd};
 }
+// linha do tempo com as esperas: -1 marca parte da gravação que não está na cifra
+function rests(S,bt){const o=[];let e=0;S.forEach(([s,i,d])=>{if(s-e>=(e?12:5))o.push([e?+bt[e].toFixed(2):0,-1]);o.push([+bt[s].toFixed(2),i]);e=s+d});if(S.length&&bt.length-1-e>=12)o.push([+bt[e].toFixed(2),-1]);return o}
+// quanto cada batida soa como as outras vezes do mesmo acorde NESTA gravação; o que não é da música destoa
+function strange(P,r,W=20){
+  const ch=P.chords,T=r.T,at=new Int32Array(T).fill(-1),dot=(a,b)=>{let s=0;for(let k=0;k<24;k++)s+=(k<12?1:.5)*a[k]*b[k];return s};for(const[s,i,d]of r.S)at.fill(i,s,s+d);
+  const by={};for(let t=0;t<T;t++)if(at[t]>=0&&r.Q[t])(by[ch[at[t]]]??=[]).push(t);
+  const own=new Float64Array(T).fill(NaN);for(const k in by)for(const t of by[k]){const m=new Float64Array(24);let n=0;for(const u of by[k])if(Math.abs(u-t)>W){n++;for(let z=0;z<24;z++)m[z]+=r.Q[u][z]}if(n>3)own[t]=dot(m,r.Q[t])/n}
+  const sm=new Float64Array(T).fill(NaN);for(let t=0;t<T;t++){let s=0,n=0;for(let u=Math.max(0,t-6);u<=Math.min(T-1,t+6);u++)if(own[u]===own[u]&&(at[u]>=0)){s+=own[u];n++}if(n>4)sm[t]=s/n}
+  const v=[...sm].filter(x=>x===x).sort((a,b)=>a-b);return{sm,med:v[v.length>>1]||0,lo:v[Math.floor(v.length*.25)]||0}}
 // Autocorreção: refaz a análise de vários jeitos independentes, compara os resultados e fica com o que os outros mais confirmam.
 // (repetir em cima do próprio resultado só reforça o erro; o que ajuda é ter opiniões diferentes, mais audições e as marcas da pessoa)
 const VAR=[{},{OF0:-.05,OF1:.05},{BA:.8},{PH:1},{OF0:.05,OF1:0,PH:1.5},{BA:.3,DW:.8},{BE0:4,LN:4}];
 async function refine(P,x,C,o={},step){
+  const{QS,QM,QA,QB,QG}={...DEF,...o};
   o={...o,on:o.on||await onsets(x)};const r0=await fit(P,x,C,o);if(!r0||!r0.S.length)return r0;
   const R=[r0],N=o.n||VAR.length;for(let k=1;k<N;k++){step?.(k/N);const r=await fit(P,x,C,{...o,...VAR[k],fast:1,sh:r0.sh});if(r?.S.length)R.push(r)}
   // qual acorde da cifra cada análise pôs em cada batida
   const T=r0.T,L=R.map(r=>{const a=new Int16Array(T).fill(-1);for(const[s,i,d]of r.S)a.fill(i,s,s+d);return a}),ch=P.chords,A=R.map((_,a)=>{let s=0;for(let b=0;b<R.length;b++)if(b!==a)for(let t=0;t<T;t++){const p=L[a][t],q=L[b][t];s+=p===q?1:p>=0&&q>=0&&Math.abs(p-q)<2?.6:p>=0&&q>=0&&ch[p]===ch[q]?.3:0}return s/T/(R.length-1||1)});
-  const k=A.indexOf(Math.max(...A)),b=R[k];b.gain=r0.gain;b.fit=r0.fit;b.agree=A[k];b.log=A.map(v=>v.toFixed(2)).join(' ')+' ->'+k;
+  const k=A.indexOf(Math.max(...A));let b=R[k];b.gain=r0.gain;b.fit=r0.fit;b.agree=A[k];b.log=A.map(v=>v.toFixed(2)).join(' ')+' ->'+k;
+  // trechos que não são da cifra (fala, solo, introdução de outra coisa): manda esperar e encaixa o resto de novo
+  const gb=new Float64Array(T);let any=0;for(let p=0;p<3;p++){const w=strange(P,b),lim=w.med*QS;let i=0,nw=0;while(i<T){const lm=i<24?lim:w.med*QM;if(!(w.sm[i]<lm)){i++;continue}let j=i;while(j<T&&(w.sm[j]<lm||!(w.sm[j]===w.sm[j])))j++;if(j-i>=(i<24?QA:QB)){for(let u=Math.max(0,i<16?0:i-2);u<Math.min(T,j+2);u++){if(!gb[u])nw++;gb[u]=QG}}i=j}
+    if(!nw)break;any+=nw;const c=await fit(P,x,C,{...o,...VAR[k],fast:1,sh:r0.sh,gb});if(!c?.S.length||c.cover<.3)break;b=c}
+  b.gain=r0.gain;b.fit=r0.fit;b.agree=A[k];b.wait=any;
   // concordância por batida, para saber onde ainda há dúvida
-  b.doubt=Array.from({length:T},(_,t)=>L.reduce((s,a)=>s+(a[t]===L[k][t]?1:0),0)/L.length);return b}
+  return b}
 // duração de cada acorde, em tempos, pela posição na letra: um verso cantado dura 8 tempos (4 se for curto)
 function weights(P){
   const w=P.chords.map(()=>4);
