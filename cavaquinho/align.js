@@ -113,13 +113,19 @@ async function refine(P,x,C,o={},step){
   // concordância por batida, para saber onde ainda há dúvida
   return b}
 // junta as palavras ouvidas ao encaixe dos acordes; sem palavras confiáveis, devolve o encaixe como estava
-function withWords(P,r,W){const occ=clean(align(W,P.out));if(!occ.length)return r;const q=wordFit(P,r,occ);if(!q)return r;q.oc=occ.filter(x=>x.conf>GD.CF).map(x=>({n:x.n,a:+x.t0.toFixed(2),b:+x.t1.toFixed(2),c:+x.conf.toFixed(2),w:x.col.map((c,i)=>i&&(x.s[i-1]===' ')?[c,+x.ch[i].toFixed(2)]:null).filter(Boolean)}));q.rest=q.rest.map(([a,b])=>[a,b,+(sung(W,a+1,b-1)>SU)]);q.gain=Math.max(q.gain,.5);q.cover=Math.max(q.cover,.6);q.fit=Math.max(q.fit,.3);return q}
+function withWords(P,r,W){const occ=fill(W,P,clean(align(W,P.out)));if(!occ.length)return r;const q=wordFit(P,r,occ);if(!q)return r;q.oc=occ.filter(x=>x.conf>GD.CF).map(x=>({n:x.n,a:+x.t0.toFixed(2),b:+x.t1.toFixed(2),c:+x.conf.toFixed(2),w:x.col.map((c,i)=>i&&(x.s[i-1]===' ')?[c,+x.ch[i].toFixed(2)]:null).filter(Boolean)}));q.rest=q.rest.map(([a,b])=>[a,b,+(sung(W,a+1,b-1)>SU)]);q.gain=Math.max(q.gain,.5);q.cover=Math.max(q.cover,.6);q.fit=Math.max(q.fit,.3);return q}
 // verso esticado demais (a pessoa parou de cantar no meio ou a rede agarrou um solo) não serve de guia
 function clean(O){const v=O.map(x=>(x.t1-x.t0)/x.s.length).sort((a,b)=>a-b),m=v[v.length>>1];const f=(x,g=0)=>{
-  const u=(x.t1-x.t0)/x.s.length;if(!(x.conf<-.75&&u>m*1.9||x.conf<-1.15&&u>m*1.5))return x.conf<-.75&&u<m*.35?null:x;
+  const u=(x.t1-x.t0)/x.s.length;if(!(x.conf<-.75&&u>m*1.9||x.conf<-1.15&&u>m*1.5||x.conf<-.4&&u>m*2.6))return x.conf<-.75&&u<m*.35?null:x;
   // guarda o lado com mais sílabas e devolve o resto do tempo para a espera
   let h=0,k=0;for(let i=2;i<x.ch.length;i++)if(x.ch[i]-x.ch[i-1]>h){h=x.ch[i]-x.ch[i-1];k=i}if(h<2.5)return null;const n=x.ch.length,a=k-1>=n-k,c=[...x.ch];if(Math.max(k-1,n-k)<n*.45)return null;
   if(a)for(let i=k;i<n;i++)c[i]=c[k-1]+(i-k+1)*m;else for(let i=k-1;i>=0;i--)c[i]=c[k]-(k-i)*m;const y={...x,ch:c,t0:c[1]??c[0],t1:a?c[n-1]+.3:x.t1};return g<2?f(y,g+1):y};return O.map(x=>f(x)).filter(Boolean).filter((x,i,A)=>!(x.conf<-.5&&(!A[i-1]||x.t0-A[i-1].t1>4)&&(!A[i+1]||A[i+1].t0-x.t1>4)))}
+// segunda escuta: onde alguém canta e nenhum verso encaixou, procura de novo só entre os versos que cabem ali
+function fill(W,P,O){
+  const n=W.w.length/W.wT,add=[];O.forEach((x,i)=>{const p=O[i-1];if(!p)return;const a=p.t1+.15,b=x.t0-.1;if(b-a<2.2||b-a>16||sung(W,a,b)<SU)return;
+    const ok=k=>x.n>p.n+1&&x.n-p.n<9?k>p.n&&k<x.n:k>p.n&&k<p.n+4||k<x.n&&k>x.n-4,out=P.out.map((l,k)=>l.k==='ln'&&ok(k)?l:{k:'gap'}),t0=Math.floor(a/.08),t1=Math.ceil(b/.08),Y=align({w:W.w.subarray(t0*n,t1*n),wT:t1-t0},out,{PHI:2});
+    for(const y of Y)if(y.conf>-1.1&&y.s.replace(/ /g,'').length>5&&(y.t1-y.t0)/y.s.length<.4)add.push({...y,t0:y.t0+t0*.08,t1:y.t1+t0*.08,ch:y.ch.map(c=>c+t0*.08),f:1})});
+  return add.length?[...O,...add].sort((a,b)=>a.t0-b.t0):O}
 // sílabas ouvidas por segundo: separa solo de verdade de canto que não está na cifra
 function sung(W,a,b){const n=W.w.length/W.wT;let k=0,l=0;for(let t=Math.max(0,Math.floor(a/.08));t<Math.min(W.wT,b/.08);t++){const v=W.w[t*n]>4?1:0;if(v&&!l)k++;l=v}return k/Math.max(1,b-a)}
 // ---- acordes guiados pelas palavras: a ordem vem do que foi cantado; aqui só se decide a batida de cada troca

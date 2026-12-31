@@ -6,11 +6,11 @@ const FAMOSAS=[
 ['Deixa Acontecer','Grupo Revelação','a5GguQmkQb8','revelacao/deixa-acontecer/'],
 ['Preciso Te Amar','Grupo Revelação','cOm78Ezo-5Y','revelacao/preciso-te-amar/'],
 ['Até Que Durou','Péricles','bLOWe4Quq4E','pericles/ate-que-durou/'],
-['Cheia de Manias','Raça Negra','P08uCo_uo8o','raca-negra/cheia-de-manias/'],
+['Cheia de Manias','Raça Negra','Db3Zzd5D-E8','raca-negra/cheia-de-manias/'],
 ['É Tarde Demais','Raça Negra','mZK0m7jMlZA','raca-negra/e-tarde-demais/'],
 ['Essa Tal Liberdade','Só Pra Contrariar','dnJ4Q_-3wms','so-pra-contrariar/essa-tal-liberdade/'],
-['Telegrama','Exaltasamba','hBPjx0QF2xo','exaltasamba-musicas/telegrama/'],
+['Telegrama','Exaltasamba','qbcdz-chTz4','exaltasamba-musicas/telegrama/'],
 ['Me Apaixonei Pela Pessoa Errada','Exaltasamba','0Yk65ER9nzo','exaltasamba-musicas/me-apaixonei-pela-pessoa-errada/'],
-['Insegurança','Pixote','RyNiANY2gBU','pixote/inseguranca/'],
+['Insegurança','Pixote','M3GSDYbyz44','pixote/inseguranca/'],
 ['Marrom Bombom','Os Morenos','4M_gSCUeCqI','os-morenos/marrom-bombom/']
 ].map(([name,artist,yt,p],i)=>({id:'fam'+i,name,artist,yt,url:CC+p,tom:TOM[i],bpm:BPM[i]}));
