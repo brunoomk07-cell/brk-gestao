@@ -4,6 +4,8 @@ let st={songs:{},stat:{}};
 try{st={...st,...JSON.parse(localStorage.cavaco1||'{}')}}catch(e){}
 const save=()=>{try{localStorage.cavaco1=JSON.stringify(st)}catch(e){}};
 for(const k in st.songs){const q=st.songs[k];if(q&&(q.vt||q.fx||q.ouv))for(const z of['vt','fx','ouv','sh','bpm','bs','ok'])delete q[z]}
+// calibragens feitas pela versão antiga saem; a cifra e o arquivo ficam, e o app refaz sozinho
+if(st.cv!==4){for(const k in st.songs)Object.assign(st.songs[k],{cal:null,et:null,bd:null});st.cv=4;save()}
 const doneL=()=>st.stat.les||(st.stat.les=[]);
 const SITE=/^http/.test(location.protocol)&&window.top===window;
 const BASE=[...ORIG,...AUS],FAM=id=>FAMOSAS.find(x=>x.id===id);
@@ -49,13 +51,18 @@ const uniq=()=>{const n={};names.forEach(c=>n[c]=(n[c]||0)+1);return Object.keys
 // batida de samba e pagode ensinada para cavaquinho, a mesma do tamborim (teleco-teco), em 16 partes:
 // baixo, baixo, baixo-cima, baixo, baixo, baixo, baixo-cima. [posição, para cima?, força, duração]
 const BAT=[[0,0,1,.42],[2,0,.62,.3],[4,0,.85,.2],[5,1,.7,.42],[7,0,.9,.42],[9,0,.72,.42],[11,0,.9,.42],[13,0,.78,.2],[14,1,.72,.42]];
+// a mesma levada em 16 partes, com mais movimento de volta (Deixa Acontecer)
+const BAT2=[[0,0,1,.24],[1,1,.6,.45],[3,1,.62,.24],[4,0,.92,.45],[6,1,.68,.45],[8,0,.95,.45],[10,1,.64,.24],[11,1,.62,.24],[12,0,.9,.24],[13,1,.62,.45],[15,1,.66,.24]];
+const bat=()=>S.id===FAMOSAS[0].id?BAT2:BAT;
+function hand(){const B=bat();$('hd').innerHTML=Array.from({length:16},(_,g)=>{const h=B.find(x=>x[0]===g);return`<i data-g="${g}">${h?(h[1]?'↑':'↓'):'·'}<small>${g%4?'':g/4+1}</small></i>`}).join('')}
+let hg=-1;function handAt(p){const g=p<0?-1:Math.floor(p*S.bpm/15+.02)%16;if(g===hg)return;hg=g;$('hd').querySelectorAll('i').forEach((e,i)=>e.classList.toggle('on',i===g))}
 function build(){
   setTimeout(()=>TTS?.getVoices());
   const sec=60/S.bpm,q=sec/4;start=[];ev=[];let b=0;
   const own=BASE.some(x=>x.id===S.id),w=weights(P);names.forEach((c,i)=>{start[i]=b*sec;b+=own?S.beats:Math.max(1,(S.bd?.[i]||w[i])*(S.bs||1))});b=Math.round(b*4)/4;total=b*sec;
   for(let k=-4;k<0;k++)ev.push({s:k*sec,k:'c'});
   let i=0;
-  for(let g=0;g<b*4;g++){const s=g*q;while(i+1<names.length&&start[i+1]<=s+.001)i++;const c=names[i],first=Math.abs(start[i]-s)<.001,h=BAT.find(x=>x[0]===g%16);
+  for(let g=0;g<b*4;g++){const s=g*q;while(i+1<names.length&&start[i+1]<=s+.001)i++;const c=names[i],first=Math.abs(start[i]-s)<.001,h=bat().find(x=>x[0]===g%16);
     if(h||first)ev.push({s,k:'s',c,up:first?0:h[1],v:(first?1:h[2])*.42,l:(first?.5:h[3])*sec});
     ev.push({s,k:'p',g:g%8});
     if(g===0)for(const l of lines())ev.push({s:l.a,k:'v',t:l.t,d:l.b-l.a});
@@ -86,17 +93,31 @@ function setTl(tl){seq=tl.map(x=>x[1]);start=tl.map(x=>x[0]);names=seq.map(i=>nm
 // a pessoa avisa que trocou agora: acerta este ponto e o que vem depois
 function fixNow(){
   const t=vNow();let j=cur;if(t<start[0])j=0;else if(j+1<names.length&&start[j+1]-t<t-start[j])j++;
-  const d=t-start[j];for(let i=j;i<start.length;i++)start[i]+=d;for(let i=j-1;i>=0&&start[i]>=start[i+1];i--)start[i]=start[i+1]-.2;
+  const d=t-start[j];noteFix(t,start[j],seq?seq[j]:j);for(let i=j;i<start.length;i++)start[i]+=d;for(let i=j-1;i>=0&&start[i]>=start[i+1];i--)start[i]=start[i+1]-.2;
   if(S.cal){const c={...S.cal,tl:start.map((x,k)=>[+x.toFixed(2),seq[k]])};put(S.id,{cal:c});S.cal=c}else{put(S.id,{et:start.map(x=>+x.toFixed(2))});S.et=st.songs[S.id].et}
   cur=-1;belt();draw();
 }
+// histórico das calibragens, para achar erros depois. Guarda acordes e medidas, nunca a letra nem o som
+const VER='4';
+function note1(r,how,dur){
+  const l={v:VER,d:new Date().toISOString().slice(0,16),id:S.id,n:S.name,how,dur:Math.round(dur||0),ok:!!good(r),ch:P.chords.join(' '),w:weights(P).join(' '),ln:P.out.map(o=>o.k==='sec'?'['+o.t+']':o.k==='ln'?o.seg.filter(g=>g.c!=null).length:'').filter(x=>x!=='').join(' '),fix:[]};
+  if(r)Object.assign(l,{fit:+r.fit.toFixed(3),gain:+r.gain.toFixed(3),cover:+r.cover.toFixed(2),bpm:+r.bpm.toFixed(2),sh:r.sh,m:r.m,ph:r.ph,b0:r.b0,q:r.q,tl:r.tl.map(x=>x.join(':')).join(' ')});
+  const a=[...(st.log||[]),l].slice(-20);a.slice(0,-5).forEach(x=>delete x.q);st.log=a;save();
+}
+function noteFix(t,from,i){const l=(st.log||[]).filter(x=>x.id===S.id).pop();if(l){l.fix=[...l.fix,[+t.toFixed(2),+from.toFixed(2),i]].slice(-60);save()}}
+async function report(){
+  const L=(st.log||[]).filter(x=>x.id===S.id).slice(-3),f=new File([JSON.stringify({app:'Roda de cavaquinho',v:VER,ua:navigator.userAgent,logs:L},null,1)],'calibragem.txt',{type:'text/plain'});
+  try{if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f],title:'Calibragem'});return}}catch(e){if(e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
 // guarda o que o app aprendeu ouvindo: tempo, ordem dos trechos, tom e andamento
-const good=r=>r&&r.fit>.2&&r.gain>.12&&r.cover>.45;
+const good=r=>r&&r.fit>.25&&r.gain>.25&&r.cover>.45;
 function learnt(r,o={}){put(S.id,{cal:{tl:r.tl,end:r.end,sh:r.sh},bpm:Math.round(r.bpm*10)/10,bd:r.bd,bs:1,et:null,...o});S=get(S.id)}
 async function fitAll(x,C,step){const b=FAM(S.id)?.bpm,on=await onsets(x);let r=await fit(P,x,C,{on,bpm:b});if(b&&!good(r)){step?.();const q=await fit(P,x,C,{on});if(q&&(!r||q.fit>r.fit))r=q}return r}
 async function openV(){
   const id=S.id,same=()=>scr==='play'&&mode==='vid'&&S.id===id;$('vb').hidden=false;vMsg('Abrindo...');
   const f=S.au&&await idb('readonly',o=>o.get(id));if(!same())return;
+  if(f&&!S.cal&&S.tv!==VER){show('song');listen(f);return}
   if(f){
     const v=$('mv');murl=URL.createObjectURL(f);v.src=murl;v.hidden=false;
     v.onloadedmetadata=()=>{if(!same())return;$('vb').classList.toggle('snd',!v.videoWidth);M={play:()=>v.play().catch(()=>{}),pause:()=>v.pause(),playing:()=>!v.paused&&!v.ended,now:()=>v.currentTime,seek:t=>v.currentTime=t};vMsg(v.videoWidth?'':'Música do aparelho');timeline(v.duration);goUI();loop()};
@@ -143,7 +164,7 @@ async function liveFit(m){
 async function micDone(){
   const m=micOff();if(!m||m.id!==S.id||m.got<m.dur*.6||!loud(m))return false;
   $('dW').showModal();$('wT').textContent='Guardando o tempo da música...';$('wB').style.width='70%';let ok=false;
-  try{frames(m);const r=await fitAll(m.x.subarray(0,Math.floor(m.dur*SRA)),m.C);ok=good(r);if(ok)learnt(r)}catch(e){}
+  try{frames(m);const r=await fitAll(m.x.subarray(0,Math.floor(m.dur*SRA)),m.C);ok=good(r);note1(r,'microfone',m.dur);if(ok)learnt(r)}catch(e){}
   $('dW').close();return ok;
 }
 function firstListen(){
@@ -154,13 +175,14 @@ function firstListen(){
 function mute(){ask('Sem fazer barulho','Acertar no mudo','O YouTube não deixa o app ouvir um vídeo sem som. Mas, se você tiver a música num arquivo no celular, o app acerta tudo em segundos, em silêncio.','Escolher o arquivo',()=>$('mf').click(),'Voltar')}
 // escuta o arquivo em silêncio e encaixa os acordes
 async function listen(f){
+  put(S.id,{tv:VER});
   $('dW').showModal();const say=(t,p)=>{$('wT').textContent=t;$('wB').style.width=Math.round(p*100)+'%'};say('Abrindo a música...',.05);let ok=false;
   try{
     const buf0=await f.arrayBuffer(),A=window.OfflineAudioContext||window.webkitOfflineAudioContext,au=await new Promise((y,n)=>new A(1,1,44100).decodeAudioData(buf0,y,n));
     if(au.duration>900)throw 0;
     const o=new A(1,Math.ceil(au.duration*SRA),SRA),b=o.createBufferSource();b.buffer=au;b.connect(o.destination);b.start();const x=(await o.startRendering()).getChannelData(0);
     const C=await chroma(x,p=>say('Analisando em silêncio...',.1+p*.6));say('Encaixando os acordes...',.8);
-    const r=await fitAll(x,C);ok=good(r);if(ok)learnt(r,{au:1});
+    const r=await fitAll(x,C);ok=good(r);note1(r,'mudo',au.duration);if(ok)learnt(r,{au:1});
   }catch(e){}
   if(!ok)put(S.id,{au:1,cal:null,et:null});
   await idb('readwrite',o=>o.put(f,S.id));$('dW').close();S=get(S.id);
@@ -185,7 +207,7 @@ function sched(){
 }
 function loop(){draw();if(on||mode==='vid'&&M)raf=requestAnimationFrame(loop)}
 function draw(){
-  const p=now();let i=0;if(manual())i=Math.max(0,cur);else while(i+1<names.length&&start[i+1]<=p+.02)i++;
+  const p=now();if(mode==='auto')handAt(on?p:-1);let i=0;if(manual())i=Math.max(0,cur);else while(i+1<names.length&&start[i+1]<=p+.02)i++;
   $('cnt').textContent=on&&mode!=='vid'&&p<0?Math.min(4,Math.ceil(-p*S.bpm/60)):'';
   $('belt').style.transform=`translateX(${-(manual()?start[i]:p)*px}px)`;if(i!==cur||!$('nn').textContent)setCur(i);
 }
@@ -198,8 +220,8 @@ function setCur(i){
 function goUI(){
   const v=mode==='vid',m=manual();
   $('go').textContent=v?(vPlay()?'Pausar':'Tocar'):m?(cur>=names.length-1?'Terminei':'Próximo acorde'):on?'Parar':pos>0?'Continuar':'Tocar junto';
-  $('bk').hidden=!m;$('spd').hidden=m||v;$('fit').hidden=m||v||les!=null||BASE.some(b=>b.id===S.id);$('rv').hidden=!v;$('sw').hidden=v||les!=null;
-  $('vz').hidden=m||v||!TTS||!hasLyr();$('vz').textContent=st.voz!==0?'Voz guia: ligada':'Voz guia: desligada';$('lane').hidden=m;$('yS').textContent=m?'Faça o acorde, toque e aperte Próximo':mic?(mic.hit?'Tempo encontrado. Pode tocar junto':'Ouvindo para achar o tempo...'):'Troque quando chegar na linha branca';if(mic)$('rv').hidden=true;$('play').classList.toggle('v',v);
+  $('bk').hidden=!m;$('spd').hidden=m||v;$('fit').hidden=m||v||!!S.bd||les!=null||BASE.some(b=>b.id===S.id);$('rv').hidden=!v;$('sw').hidden=v||les!=null;
+  $('vz').hidden=m||v||!TTS||!hasLyr();$('vz').textContent=st.voz!==0?'Voz guia: ligada':'Voz guia: desligada';$('lane').hidden=m;$('hd').hidden=m||v;$('yS').textContent=m?'Faça o acorde, toque e aperte Próximo':mic?(mic.hit?'Tempo encontrado. Pode tocar junto':'Ouvindo para achar o tempo...'):'Troque quando chegar na linha branca';if(mic)$('rv').hidden=true;$('play').classList.toggle('v',!m);
   $('spd').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.v===speed));$('sw').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.k===mode));
 }
 function belt(){
@@ -208,7 +230,7 @@ function belt(){
   $('belt').innerHTML=names.map((c,i)=>`<i data-b="${i}" style="left:${start[i]*px}px;width:${Math.max(8,((start[i+1]??total)-start[i])*px-4)}px">${esc(c)}</i>`).join('');
 }
 function openPlay(m){
-  halt();mode=m;pos=0;cur=-1;seq=null;nm0=names=P.chords.map(c=>{const t=m==='vid'&&S.cal?.sh?transpose(c,S.cal.sh):c;return isEasy()?easy(t):t});build();$('yT').textContent=S.name;$('nn').textContent='';belt();
+  halt();mode=m;pos=0;cur=-1;seq=null;nm0=names=P.chords.map(c=>{const t=m==='vid'&&S.cal?.sh?transpose(c,S.cal.sh):c;return isEasy()?easy(t):t});build();hand();hg=-1;$('yT').textContent=S.name;$('nn').textContent='';belt();
   $('sheet').innerHTML=P.out.map(l=>l.k==='gap'?'<div style="height:10px"></div>':l.k==='sec'?`<div class="sec">${esc(l.t)}</div>`:`<div class="ln">${l.seg.map(g=>`<span class="sg">${g.c!=null?`<button data-i="${g.c}">${esc(names[g.c])}</button>`:l.seg.some(x=>x.c!=null)?'<i></i>':''}<span>${esc(g.t||'')}</span></span>`).join('')}</div>`).join('');
   $('sheet').scrollTop=0;show('play');draw();goUI();if(m==='vid')openV();
 }
@@ -253,7 +275,7 @@ const R={
   course(){$('cL').innerHTML=AULAS.map((a,i)=>`<button class="it" data-l="${i}"><span>${i+1}. ${a.t}</span><em>${doneL().includes(i)?'Feita':''}</em></button>`).join('')},
   song(){load(S.id);const w=Math.min(3,S.step||0),u=uniq(),nx=Math.min(3,w+1);$('sT').textContent=S.name;$('sA').textContent=S.artist||'';
     $('ways').innerHTML=[['Treine os acordes',`São ${u.length}: ${u.slice(0,8).join(', ')}${u.length>8?'...':''}`],['Treine com a cifra','No seu ritmo ou com o app marcando'],['Toque com a música',SITE?'Vídeo em cima, acordes no tempo dela':S.au?'Os acordes passam no tempo dela':'Com o vídeo do YouTube, no site do app']].map(([t,d],i)=>`<button class="way${i+1===nx?' nx':''}" data-w="${i+1}"><b class="n">${w>i?ic('ok'):i+1}</b><span><small>Nível ${i+1}</small>${t}<small>${esc(d)}</small></span></button>`).join('');
-    const b=BASE.some(x=>x.id===S.id);$('ways').lastChild.hidden=b;$('re').hidden=$('ez').hidden=$('cv').hidden=b;$('ez').textContent=isEasy()?'Usar os acordes completos da cifra':'Usar acordes mais fáceis';$('cv').textContent='Trocar a música do nível 3';$('cv').hidden=b||!(S.au||S.yt&&SITE);$('rc').hidden=b||!S.cal},
+    const b=BASE.some(x=>x.id===S.id);$('ways').lastChild.hidden=b;$('re').hidden=$('ez').hidden=$('cv').hidden=b;$('ez').textContent=isEasy()?'Usar os acordes completos da cifra':'Usar acordes mais fáceis';$('cv').textContent='Trocar a música do nível 3';$('cv').hidden=b||!(S.au||S.yt&&SITE);$('rc').hidden=b||!S.cal;$('rp').hidden=b||!(st.log||[]).some(x=>x.id===S.id)},
   tuner(){$('tB').innerHTML=[[74,'Ré (fina)'],[71,'Si'],[67,'Sol'],[62,'Ré (grossa)']].map(([m,t],i)=>`<button data-m="${m}" style="display:flex;justify-content:space-between;align-items:center;min-height:62px;margin-bottom:8px"><span>${i+1}ª corda</span><b style="font-size:22px;color:var(--gold)">${t}</b></button>`).join('')}
 };
 let scr='';
@@ -276,7 +298,7 @@ $('save').onclick=()=>{const id=pid||'u'+Date.now(),o=st.songs[id]||{},raw=$('ra
 $('vz').onclick=()=>{st.voz=st.voz!==0?0:1;save();if(!st.voz)TTS?.cancel();goUI()};
 $('rv').onclick=()=>{if(M)fixNow()};
 $('sw').onclick=e=>{const b=e.target.closest('[data-k]');if(b&&b.dataset.k!==mode){speed=.6;openPlay(b.dataset.k)}};
-$('cv').onclick=pick;$('rc').onclick=()=>{put(S.id,{cal:null,et:null,bd:null,...(S.au?{au:0}:{})});show('song');level3()};$('yx').onclick=()=>$('dY').close();
+$('rp').onclick=report;$('cv').onclick=pick;$('rc').onclick=()=>{put(S.id,{cal:null,et:null,bd:null,...(S.au?{au:0}:{})});show('song');level3()};$('yx').onclick=()=>$('dY').close();
 $('mf').onchange=()=>{const f=$('mf').files[0];$('mf').value='';if(!f)return;$('dY').close();listen(f)};
 $('ys').onclick=()=>{const m=$('yl').value.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([\w-]{11})/);if(!m){$('ye').textContent='Esse link não parece ser de um vídeo do YouTube.';return}
   const same=S.yt===m[1]&&!S.au;put(S.id,{yt:m[1],src:'yt',au:0,...(same?{}:{cal:null,et:null,bd:null})});S=get(S.id);$('dY').close();openPlay('vid')};

@@ -116,7 +116,34 @@ function fingers(s){
 const notes=(ch,inst,s)=>INST[inst].keys?s:s.flatMap((f,i)=>f<0?[]:[INST[inst].open[i]+f]);
 // limpa o que costuma vir grudado no acorde ao copiar: ponto, asterisco, barra, Dim maiúsculo
 const clean1=t=>t.replace(/[\u200b-\u200d\ufeff]/g,'').replace(/[♯]/g,'#').replace(/[♭]/g,'b').replace(/^[(|\[]+(?=[A-G])/,'').replace(/[|,.;:*!\]]+$/,'').replace(/Dim/,'dim').replace(/Sus/,'sus');
+// no celular a cifra chega com as linhas partidas: as originais começam com um caractere invisível, os pedaços não.
+// Junta cada pedaço de volta ao verso de onde saiu.
+function unwrap(raw){
+  const Z=/^[\u200b\u200c\u200d\ufeff]/,L=raw.replace(/\r/g,'').split('\n'),strip=l=>l.replace(/[\u200b\u200c\u200d\ufeff]/g,'');
+  const mk=L.some(l=>Z.test(l)),ch=l=>{const t=strip(l).trim().split(/\s+/).map(clean1).filter(Boolean);return t.length>0&&t.every(isCh)},out=[];
+  for(let i=0;i<L.length;i++){
+    const l=L[i],p=out.length;
+    const prev=p>=2&&!ch(out[p-1])&&out[p-1].trim()&&ch(out[p-2].replace(/^\s*\[[^\]]*\]/,''))&&!/^\s*\[|-{3,}/.test(out[p-1]);
+    const cont=prev&&ch(l)&&(mk?!Z.test(l):strip(l).trim().split(/\s+/).length===1&&(!(L[i+1]||'').trim()||/\s{3,}$/.test(out[p-1])));
+    if(!cont){out.push(strip(l));continue}
+    const nx=L[i+1],ly=nx!=null&&nx.trim()&&!ch(nx)&&!(mk&&Z.test(nx)),n=Math.max(out[p-2].trimEnd().length+1,out[p-1].length);
+    out[p-2]=out[p-2].trimEnd().padEnd(n)+strip(l);out[p-1]=out[p-1].padEnd(n)+(ly?strip(nx):'');
+    if(ly||(nx!=null&&!strip(nx).trim()&&L[i+2]!=null&&Z.test(L[i+2])&&!/^.?\s*\[/.test(L[i+2])))i++;
+  }
+  return out.join('\n');
+}
+// tira o que não é música: a lista de acordes do topo da página e os acordes escritos em cima das tablaturas
+function junk(raw){
+  const L=raw.split('\n'),ch=l=>{const t=l.trim().split(/\s+/).map(clean1).filter(Boolean);return t.length>0&&t.every(isCh)},tab=l=>/^\s*[A-Ga-g]?[#b]?\s*\|?[-\d]*-{3,}/.test(l),drop=new Set();
+  const nz=L.map((l,i)=>i).filter(i=>L[i].trim());
+  nz.forEach((i,k)=>{if(ch(L[i])&&nz[k+1]!=null&&tab(L[nz[k+1]])){drop.add(i);for(let j=k-1;j>=0&&ch(L[nz[j]])&&/^\s*parte \d+ de/i.test(L[nz[j-1]]||'');j--)drop.add(nz[j])}});
+  // dicionário: vários acordes sem repetir, em ordem alfabética, antes da primeira letra
+  const a=[],w=[];for(const i of nz){if(/^\s*\[/.test(L[i]))break;if(ch(L[i])){a.push(i);w.push(...L[i].trim().split(/\s+/).map(clean1))}else if(a.length)break}
+  if(w.length>4&&new Set(w).size===w.length&&w.every((c,i)=>!i||w[i-1][0]<=c[0])&&nz.length>a.length+4)a.forEach(i=>drop.add(i));
+  return L.filter((_,i)=>!drop.has(i)).join('\n');
+}
 function parse(raw){
+  raw=junk(unwrap(raw));
   raw=raw.replace(/\u2028|\u2029|\u0085/g,'\n');
   const p=parse1(raw);
   if(p.chords.length>=4||!/[A-G]/.test(raw))return p;
@@ -154,4 +181,4 @@ function parse1(raw){
   }
   return{out,chords};
 }
-if(typeof module!=='undefined')module.exports={easy,parse2,notes,INST,shapes,tones,fingers,parse,transpose,isCh};
+if(typeof module!=='undefined')module.exports={unwrap,easy,parse2,notes,INST,shapes,tones,fingers,parse,transpose,isCh};

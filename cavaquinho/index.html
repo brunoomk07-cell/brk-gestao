@@ -52,7 +52,7 @@ input,textarea{width:100%;min-height:48px;border:1px solid #3a4a45;border-radius
 <div class="gap"></div><button class="cta" id="save">Aprender esta música</button></section>
 
 <style>.way{display:flex;gap:14px;align-items:center;text-align:left;margin-bottom:10px;padding:16px;background:var(--card)}.way b.n{width:38px;height:38px;border-radius:50%;background:var(--up);display:grid;place-items:center;flex:none}.way span{flex:1}.way.nx{background:#4a2a0c;outline:2px solid var(--or)}.way.nx b.n{background:var(--or);color:var(--on)}</style>
-<section class="scr" id="song" hidden><div class="top"><button data-back aria-label="Voltar"></button><div><h2 id="sT"></h2><small id="sA"></small></div></div><div id="ways"></div><div class="gap"></div><button class="lk" id="ez"></button><button class="lk" id="rc">Acertar o tempo de novo</button><button class="lk" id="cv"></button><button class="lk" id="re">Colar a cifra de novo</button></section>
+<section class="scr" id="song" hidden><div class="top"><button data-back aria-label="Voltar"></button><div><h2 id="sT"></h2><small id="sA"></small></div></div><div id="ways"></div><div class="gap"></div><button class="lk" id="ez"></button><button class="lk" id="rc">Acertar o tempo de novo</button><button class="lk" id="cv"></button><button class="lk" id="rp">Ficou fora do tempo? Enviar relatório</button><button class="lk" id="re">Colar a cifra de novo</button></section>
 
 <style>.dots{display:flex;gap:5px}.dots i{flex:1;height:5px;border-radius:5px;background:var(--up)}.dots i.on{background:var(--or)}
 .huge{font-size:64px;font-weight:800;text-align:center;line-height:1.05;margin-top:12px}.dia{display:block;margin:4px auto 8px;width:min(210px,56%);max-height:34vh}
@@ -68,6 +68,7 @@ input,textarea{width:100%;min-height:48px;border:1px solid #3a4a45;border-radius
 #nn{position:absolute;left:14px;top:6px;font-size:36px;font-weight:800;color:var(--gold)}#nx{position:absolute;right:14px;top:8px;background:#07110fd9;border-radius:12px;padding:4px 12px;text-align:center;font-weight:800;font-size:19px}
 #cnt{position:absolute;inset:0;display:grid;place-items:center;font-size:84px;font-weight:800;text-shadow:0 2px 14px #000;pointer-events:none}
 #lane{position:relative;height:54px;background:#0c1815;overflow:hidden}#belt{position:absolute;inset:6px auto 6px 25%;will-change:transform}#belt i{position:absolute;top:0;height:42px;border-radius:9px;background:var(--up);font:800 18px/42px Figtree,sans-serif;padding-left:10px;overflow:hidden;white-space:nowrap}#belt i.cur{background:var(--or);color:var(--on)}#hit{position:absolute;left:25%;inset-block:0;width:3px;background:#fff}
+#hd{display:grid;grid-template-columns:repeat(16,1fr);background:#0c1815;padding:2px 6px 4px;text-align:center}#hd i{font:800 18px/1.2 Figtree,sans-serif;color:var(--mut);border-radius:6px}#hd small{font-size:12px;height:15px;line-height:15px}#hd i.on{background:var(--or);color:var(--on)}#hd i.on small{color:var(--on)}
 #sheet{flex:1 1 0!important;min-height:0;overflow-y:auto;padding:8px 12px;text-align:center;position:relative}#sheet::after{content:"";display:block;height:18vh}
 .ln{display:flex;flex-wrap:wrap;justify-content:center;padding:4px 8px;border-radius:12px;color:var(--mut);font-size:18px}.ln.act{background:#5a310d;color:#fff;font-weight:600}.sec{font-weight:800;margin:10px 0 2px;color:var(--mut);font-size:14px}
 .sg{white-space:pre-wrap;display:inline-flex;flex-direction:column;text-align:left}.sg button{width:auto;min-height:32px;padding:0 6px;margin-right:6px;border-radius:8px;background:none;color:var(--or);font-weight:800;align-self:flex-start}.sg button.cur{background:var(--or);color:var(--on)}.sg i{height:32px}
@@ -76,7 +77,7 @@ input,textarea{width:100%;min-height:48px;border:1px solid #3a4a45;border-radius
 <section class="scr" id="play" hidden><div class="top"><button data-back aria-label="Voltar"></button><div><h2 id="yT"></h2><small id="yS"></small></div></div>
 <div id="vb" hidden><video id="mv" playsinline hidden></video><div id="vf"><div id="yp"></div></div><p id="vm" role="status"></p></div>
 <button id="nb" aria-label="Braço do cavaquinho"><svg id="neck" role="img"></svg><span id="nn"></span><span id="nx"><small>Depois vem</small><span id="nxn"></span></span><span id="cnt"></span></button>
-<div id="lane"><div id="belt"></div><div id="hit"></div></div><div id="sheet"></div>
+<div id="lane"><div id="belt"></div><div id="hit"></div></div><div id="hd" aria-hidden="true"></div><div id="sheet"></div>
 <div id="ctl"><div class="seg" id="sw"><button data-k="me">No meu ritmo</button><button data-k="auto">App marcando</button></div><div class="seg" id="spd"><button data-v=".6">Devagar</button><button data-v=".8">Médio</button><button data-v="1">Normal</button></div>
 <div class="two" id="go2"><button id="bk" style="flex:.7 1 0">Anterior</button><button class="cta" id="go"></button></div>
 <button id="rv">O acorde trocou agora</button><button class="lk" id="vz" style="min-height:40px"></button><div class="two" id="fit"><button class="lk" data-f="2">Trocou cedo demais</button><button class="lk" data-f=".5">Trocou tarde demais</button></div></div></section>
