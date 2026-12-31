@@ -113,14 +113,22 @@ async function refine(P,x,C,o={},step){
   // concordância por batida, para saber onde ainda há dúvida
   return b}
 // junta as palavras ouvidas ao encaixe dos acordes; sem palavras confiáveis, devolve o encaixe como estava
-function withWords(P,r,W){const occ=align(W,P.out);if(!occ.length)return r;const q=wordFit(P,r,occ);if(!q)return r;q.oc=occ.filter(x=>x.conf>GD.CF).map(x=>({n:x.n,a:+x.t0.toFixed(2),b:+x.t1.toFixed(2),w:x.col.map((c,i)=>i&&(x.s[i-1]===' ')?[c,+x.ch[i].toFixed(2)]:null).filter(Boolean)}));q.gain=Math.max(q.gain,.5);q.cover=Math.max(q.cover,.6);q.fit=Math.max(q.fit,.3);return q}
+function withWords(P,r,W){const occ=clean(align(W,P.out));if(!occ.length)return r;const q=wordFit(P,r,occ);if(!q)return r;q.oc=occ.filter(x=>x.conf>GD.CF).map(x=>({n:x.n,a:+x.t0.toFixed(2),b:+x.t1.toFixed(2),c:+x.conf.toFixed(2),w:x.col.map((c,i)=>i&&(x.s[i-1]===' ')?[c,+x.ch[i].toFixed(2)]:null).filter(Boolean)}));q.rest=q.rest.map(([a,b])=>[a,b,+(sung(W,a+1,b-1)>SU)]);q.gain=Math.max(q.gain,.5);q.cover=Math.max(q.cover,.6);q.fit=Math.max(q.fit,.3);return q}
+// verso esticado demais (a pessoa parou de cantar no meio ou a rede agarrou um solo) não serve de guia
+function clean(O){const v=O.map(x=>(x.t1-x.t0)/x.s.length).sort((a,b)=>a-b),m=v[v.length>>1];const f=(x,g=0)=>{
+  const u=(x.t1-x.t0)/x.s.length;if(!(x.conf<-.75&&u>m*1.9||x.conf<-1.15&&u>m*1.5))return x.conf<-.75&&u<m*.35?null:x;
+  // guarda o lado com mais sílabas e devolve o resto do tempo para a espera
+  let h=0,k=0;for(let i=2;i<x.ch.length;i++)if(x.ch[i]-x.ch[i-1]>h){h=x.ch[i]-x.ch[i-1];k=i}if(h<2.5)return null;const n=x.ch.length,a=k-1>=n-k,c=[...x.ch];if(Math.max(k-1,n-k)<n*.45)return null;
+  if(a)for(let i=k;i<n;i++)c[i]=c[k-1]+(i-k+1)*m;else for(let i=k-1;i>=0;i--)c[i]=c[k]-(k-i)*m;const y={...x,ch:c,t0:c[1]??c[0],t1:a?c[n-1]+.3:x.t1};return g<2?f(y,g+1):y};return O.map(x=>f(x)).filter(Boolean).filter((x,i,A)=>!(x.conf<-.5&&(!A[i-1]||x.t0-A[i-1].t1>4)&&(!A[i+1]||A[i+1].t0-x.t1>4)))}
+// sílabas ouvidas por segundo: separa solo de verdade de canto que não está na cifra
+function sung(W,a,b){const n=W.w.length/W.wT;let k=0,l=0;for(let t=Math.max(0,Math.floor(a/.08));t<Math.min(W.wT,b/.08);t++){const v=W.w[t*n]>4?1:0;if(v&&!l)k++;l=v}return k/Math.max(1,b-a)}
 // ---- acordes guiados pelas palavras: a ordem vem do que foi cantado; aqui só se decide a batida de cada troca
-const GD={SG:.8,GO:.8,MX:16,DU:.35,GAP:9,CF:-1.7,NB:6,TR:-.27};
+const SU=.9,GD={SG:.8,GO:.8,MX:16,DU:.35,GAP:9,CF:-1.7,NB:6,TR:-.27,RS:7,RJ:14};
 function expected(P,o){ // hora em que a sílaba debaixo de cada acorde é cantada
   const l=P.out[o.n],n=o.col.length,L=[];let c=0;const rate=Math.max(.05,Math.min(.25,(o.t1-o.t0)/Math.max(4,o.col[n-1]-o.col[1]))),at=x=>{if(x<=o.col[1])return o.t0-Math.min(2.2,(o.col[1]-x)*rate);if(x>o.col[n-1])return Math.max(o.ch[n-1],o.t1-.2)+Math.min(2.2,(x-o.col[n-1])*rate);let i=1;while(o.col[i]<x)i++;const a=o.col[i-1],b=o.col[i];return b>a?o.ch[i-1]+(o.ch[i]-o.ch[i-1])*(x-a)/(b-a):o.ch[i]};
   l.seg.forEach(g=>{if(g.c!=null){L.push({c:g.c,e:at(c),n:o.n});c+=(g.t||'').length||4}else c+=(g.t||'').length});return L}
 function wordFit(P,r0,occ,o={}){
-  const{SG,GO,MX,DU,GAP,CF,NB,TR}={...GD,...o},bt=r0.bt,T=r0.T,Q=r0.Q,sh=r0.sh,ch=P.chords,good=occ.filter(x=>x.conf>CF);const cf=occ.map(x=>x.conf).sort((a,b)=>a-b);if(good.length<4||cf[cf.length>>1]<TR)return null;
+  const{SG,GO,MX,DU,GAP,CF,NB,TR,RS,RJ}={...GD,...o},bt=r0.bt,T=r0.T,Q=r0.Q,sh=r0.sh,ch=P.chords,good=occ.filter(x=>x.conf>CF);const cf=occ.map(x=>x.conf).sort((a,b)=>a-b);if(good.length<4||cf[cf.length>>1]<TR)return null;
   const isS=P.out.map(l=>l.k==='ln'&&/[A-Za-zÀ-ú]{2}/.test(l.seg.map(g=>g.t||'').join('').replace(/_/g,''))),hasC=n=>P.out[n].k==='ln'&&P.out[n].seg.some(g=>g.c!=null);
   // corridas de versos sem buraco grande; versos não ouvidos no meio, mas na ordem, entram com hora estimada
   const R=[];let cur=null;good.forEach((x,k)=>{const p=good[k-1];if(p){const mid=[];if(x.n>p.n)for(let n=p.n+1;n<x.n;n++)if(isS[n]&&hasC(n))mid.push(n);const gap=x.t0-p.t1;if(gap>GAP&&!(mid.length&&gap/mid.length<8&&gap/mid.length>1.5)){R.push(cur);cur=null}else if(cur&&mid.length&&gap/(mid.length+.5)>1.5){mid.forEach((n,i)=>{const a=p.t1+gap*(i+.3)/(mid.length+.3);cur.push({n,guess:1,t0:a,t1:a+gap/(mid.length+.3)*.8})})}}(cur??=[]).push(x)});if(cur)R.push(cur);
@@ -137,10 +145,23 @@ function wordFit(P,r0,occ,o={}){
     let t=W;for(let q=W;q>Math.max(K,W-5);q--)if(D[K-1][q]<D[K-1][t])t=q;if(D[K-1][t]>=1e9)continue;const one=[];for(let k=K-1;k>=0;k--){const s=B[k][t];one.push([z0+s,E[k].c,t-s]);t=s}one.reverse();S.push(...one);zones.push([one[0][0],one[one.length-1][0]+one[one.length-1][2]])}
   if(!S.length)return null;
   // fora do canto (introdução, solo, final) valem os acordes achados pelo som
-  const inZ=t=>zones.some(z=>t>=z[0]&&t<z[1]);for(const[s,i,d]of r0.S){let a=s;while(a<s+d&&inZ(a))a++;let b=a;while(b<s+d&&!inZ(b))b++;if(b>a)S.push([a,i,b-a])}
+  const inZ=t=>zones.some(z=>t>=z[0]&&t<z[1]),bs=ch.map((_,i)=>{const v=S.filter(x=>x[1]===i).map(x=>x[2]).sort((a,b)=>a-b),w=v.length?v:r0.S.filter(x=>x[1]===i).map(x=>x[2]);return v.length?v[v.length>>1]:w[w.length>>1]||4});
+  zones.sort((a,b)=>a[0]-b[0]);const rest=[],hole=[];let z0=0;for(const z of[...zones,[T,T]]){if((z[0]-z0)*60/r0.bpm>=RS)hole.push([z0,z[0]]);z0=Math.max(z0,z[1])}
+  for(const[a,b]of hole){rest.push([+bt[a].toFixed(2),+(bt[b]??bt[bt.length-1]).toFixed(2)]);const y=replay(P,a,b,bs,cost,(o.RJ??RJ));if(!y)continue;zones.push([a,b]);const w=new Uint8Array(b-a).fill(1);for(const[s,,d]of r0.S)for(let t=Math.max(s,a);t<Math.min(s+d,b);t++)w[t-a]=0;
+    for(let i=0;i<w.length;){let j=i;while(j<w.length&&w[j]===w[i])j++;if(w[i]&&j-i<12)w.fill(0,i,j);i=j}
+    for(const[s,c,d]of y){let u=s;while(u<s+d&&w[u-a])u++;let v=u;while(v<s+d&&!w[v-a])v++;if(v>u)S.push([u,c,v-u])}}
+  for(const[s,i,d]of r0.S){let a=s;while(a<s+d&&inZ(a))a++;let b=a;while(b<s+d&&!inZ(b))b++;if(b>a)S.push([a,i,b-a])}
   S.sort((a,b)=>a[0]-b[0]);const bd=ch.map((_,i)=>{const v=S.filter(x=>x[1]===i).map(x=>x[2]).sort((a,b)=>a-b);return v.length?v[v.length>>1]:0});
   const T2=[];S.forEach(x=>{const l=T2[T2.length-1];if(l&&l[1]===x[1]&&l[0]+l[2]===x[0])l[2]+=x[2];else T2.push([...x])});
-  const last=T2[T2.length-1];return{...r0,S:T2,tl:rests(T2,bt),end:bt[Math.min(T,last[0]+last[2])],bd,words:good.length}}
+  const last=T2[T2.length-1];return{...r0,S:T2,tl:rests(T2,bt),end:bt[Math.min(T,last[0]+last[2])],bd,words:good.length,rest}}
+// solo, introdução e final: procura qual pedaço da música a banda está tocando ali, com as durações aprendidas no canto
+function replay(P,a,b,bs,cost,RJ){
+  const ch=P.chords,W=b-a,I=[],sec=new Set([0]);let c0=0,nw=1;for(const l of P.out){if(l.k!=='ln'){nw=1;continue}for(const g of l.seg)if(g.c!=null){if(nw)sec.add(g.c);nw=0}}
+  const at=ch.map((_,i)=>{const k=I.length;for(let j=0;j<bs[i];j++)I.push([i,j]);return k}),N=I.length;if(!N||W<4)return null;
+  let D=new Float64Array(N),X=new Float64Array(N);const B=Array.from({length:W},()=>new Int16Array(N));
+  for(let t=0;t<W;t++){let mn=1e9,mk=0,me=1e9,ek=0;if(t)for(let k=0;k<N;k++){if(D[k]<mn){mn=D[k];mk=k}const[i,j]=I[k];if(j===bs[i]-1&&D[k]<me){me=D[k];ek=k}}
+    for(let k=0;k<N;k++){const[i,j]=I[k],e=cost(ch[i]),em=e[a+t+1]-e[a+t];let v,f;if(!t){v=j?1:0;f=-1}else{v=1e9;f=k;if(k){v=D[k-1];f=k-1}if(!j){if(i&&bs[i-1]>1&&D[k-2]+2<v){v=D[k-2]+2;f=k-2}const q=me+(sec.has(i)?RJ*.6:RJ);if(q<v){v=q;f=ek}if(mn+RJ*1.5<v){v=mn+RJ*1.5;f=mk}}if(D[k]+2.5<v){v=D[k]+2.5;f=k}}X[k]=v+em;B[t][k]=f}[D,X]=[X,D]}
+  let k=0;for(let q=0;q<N;q++)if(D[q]<D[k])k=q;const path=[];for(let t=W-1;t>=0;t--){path.push(k);k=B[t][k]}path.reverse();const o=[];path.forEach((q,t)=>{const i=I[q][0],l=o[o.length-1];if(l&&l[1]===i&&!(I[q][1]===0&&path[t-1]!==q))l[2]++;else o.push([a+t,i,1])});return o}
 // duração de cada acorde, em tempos, pela posição na letra: um verso cantado dura 8 tempos (4 se for curto)
 function weights(P){
   const w=P.chords.map(()=>4);
