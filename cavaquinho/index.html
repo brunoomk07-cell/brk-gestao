@@ -33,41 +33,54 @@ input,textarea{width:100%;min-height:48px;border:1px solid #3a4a45;border-radius
 .it{display:flex;gap:12px;align-items:center;text-align:left;background:none;border-radius:0;border-bottom:1px solid #22312d;padding:10px 0}.it>span{flex:1}.cov{width:56px;height:56px;border-radius:12px;flex:none}
 .it em{font-style:normal;font-size:14px;color:var(--gold);flex:none}
 </style>
-<section class="scr" id="home" hidden><h1>Aprenda cavaquinho</h1><div class="card" id="hero"></div><button id="ins" hidden style="margin-top:12px">Instalar no celular</button><div id="mine"></div>
-<h3>Pagodes famosos</h3><p style="color:var(--mut)">Você cola a cifra uma vez e o app ensina.</p><div id="fam"></div><button id="other" style="margin-top:14px">Colar outra música</button>
-<h3>Prontas para aprender</h3><p style="color:var(--mut)">Pagodes feitos para este app.</p><div id="rdy"></div>
+<section class="scr" id="home" hidden><h1>Roda de cavaquinho</h1><div id="pts"></div><div class="card" id="hero"></div><button id="ins" hidden style="margin-top:12px">Instalar no celular</button>
+<button class="it" data-go="course" id="crs" style="margin-top:8px"></button>
+<h3>Pagodes</h3><div id="fam"></div><button id="other" style="margin-top:14px">Adicionar outra música</button>
+<h3>Para treinar já</h3><p style="color:var(--mut)">Músicas feitas para este app. Não precisa colar nada.</p><div id="rdy"></div>
 <small style="margin-top:28px">Som de cordas: tonejs-instruments. Suas músicas ficam salvas só neste aparelho.</small></section>
 
 <section class="scr" id="course" hidden><div class="top"><button data-back aria-label="Voltar"></button><div><h2>Curso do zero</h2></div></div><div id="cL"></div></section>
 
 <style>
-.stp{display:flex;gap:14px;align-items:flex-start;margin-bottom:18px}.stp>b{width:34px;height:34px;border-radius:50%;background:var(--or);color:var(--on);display:grid;place-items:center;flex:none}.stp>div{flex:1}.stp p{margin-bottom:10px}
+.stp{display:flex;gap:14px;align-items:flex-start;margin-bottom:18px}.stp>b{width:34px;height:34px;border-radius:50%;background:var(--or);color:var(--on);display:grid;place-items:center;flex:none}#paste{counter-reset:p}.stp{counter-increment:p}.stp>b::before{content:counter(p)}.stp>div{flex:1}.stp p{margin-bottom:10px}
 #raw{height:150px;font:14px/1.4 ui-monospace,monospace;white-space:pre;overflow:auto}#pk{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:8px}#pk button{padding:0}summary{color:var(--gold);min-height:44px;display:flex;align-items:center;cursor:pointer}
 </style>
 <section class="scr" id="paste" hidden><div class="top"><button data-back aria-label="Voltar"></button><div><h2 id="pT"></h2><small id="pA"></small></div></div>
 <label id="pNm" style="margin-bottom:18px">Nome da música<input id="fn"></label>
-<div class="stp"><b>1</b><div><p>Abra a cifra e copie tudo.</p><a class="b" id="cc" target="_blank" rel="noopener">Abrir a cifra</a></div></div>
-<div class="stp"><b>2</b><div><p>Volte e cole aqui.</p><textarea id="raw" aria-label="Cifra" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="Segure aqui e cole"></textarea><p id="found" role="status" style="margin-top:8px"></p>
+<div class="stp" id="pV"><b></b><div><p>Cole o link do vídeo no YouTube. <strong style="color:var(--gold)">Não use gravação ao vivo, use a de estúdio.</strong> Ao vivo o tempo muda e os acordes se perdem.</p><input id="pl" inputmode="url" aria-label="Link do YouTube" placeholder="https://youtu.be/..."><p id="ple" role="status" style="color:var(--gold)"></p></div></div>
+<div class="stp"><b></b><div><p>Abra a cifra e copie tudo.</p><a class="b" id="cc" target="_blank" rel="noopener">Abrir a cifra</a></div></div>
+<div class="stp"><b></b><div><p>Volte e cole aqui.</p><textarea id="raw" aria-label="Cifra" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="Segure aqui e cole"></textarea><p id="found" role="status" style="margin-top:8px"></p>
 <details><summary>Não consegui copiar</summary><p>Olhe a cifra em outro aparelho e toque nos acordes na ordem. Não precisa da letra.</p><div id="pk"></div></details></div></div>
 <div class="gap"></div><button class="cta" id="save">Aprender esta música</button></section>
 
 <style>.way{display:flex;gap:14px;align-items:center;text-align:left;margin-bottom:10px;padding:16px;background:var(--card)}.way b.n{width:38px;height:38px;border-radius:50%;background:var(--up);display:grid;place-items:center;flex:none}.way span{flex:1}.way.nx{background:#4a2a0c;outline:2px solid var(--or)}.way.nx b.n{background:var(--or);color:var(--on)}</style>
-<section class="scr" id="song" hidden><div class="top"><button data-back aria-label="Voltar"></button><div><h2 id="sT"></h2><small id="sA"></small></div></div><div id="ways"></div><div class="gap"></div><button class="lk" id="ez"></button><button class="lk" id="rc">Acertar o tempo de novo</button><button class="lk" id="cv"></button><button class="lk" id="rp">Ficou fora do tempo? Enviar relatório</button><button class="lk" id="re">Colar a cifra de novo</button></section>
+<style>#pts{display:flex;gap:8px;margin-top:10px}#pts span{background:var(--card);border-radius:20px;padding:4px 14px;color:var(--gold);font-weight:800;font-size:15px}
+#song{padding-bottom:0}.pr{height:10px;border-radius:6px;background:var(--up);overflow:hidden}.pr div{height:100%;background:var(--gold);border-radius:6px;transition:width .5s}
+.fz{background:var(--card);border-radius:20px;padding:14px 10px 12px;margin-top:12px}.fz>small,.fz>h2{padding-left:6px}.nd{display:flex;gap:4px;margin-top:10px}.no{flex:1 1 0;background:none;padding:2px 0;border-radius:12px;font-size:14px;line-height:1.2;display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--mut)}
+.bo{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:var(--up);font-size:19px}.no small{color:var(--gold);letter-spacing:1px}.no.ok{color:#fff}.no.ok .bo{background:var(--gold);color:var(--on)}.no.nx{color:#fff}.no.nx .bo{background:var(--or);color:var(--on);box-shadow:0 0 0 5px #ff8a1f45}
+.fi{text-align:center}.fi .bo{width:68px;height:68px}.fi .no{font-size:17px}#song .ft{position:sticky;bottom:0;background:linear-gradient(#07110f00,var(--bg) 28%);padding:22px 0 max(14px,env(safe-area-inset-bottom));margin-top:auto}</style>
+<section class="scr" id="song" hidden><div class="top"><button data-back aria-label="Voltar"></button><div><h2 id="sT"></h2><small id="sA"></small></div><button id="og" aria-label="Opções"></button></div>
+<div style="display:flex;align-items:center;gap:12px"><div class="pr" style="flex:1"><div id="pb"></div></div><b id="pt" style="color:var(--gold);font-size:15px"></b></div><div id="ways"></div><div class="ft"><button class="cta" id="ct"></button></div></section>
 
 <style>.dots{display:flex;gap:5px}.dots i{flex:1;height:5px;border-radius:5px;background:var(--up)}.dots i.on{background:var(--or)}
 .huge{font-size:64px;font-weight:800;text-align:center;line-height:1.05;margin-top:12px}.dia{display:block;margin:4px auto 8px;width:min(210px,56%);max-height:34vh}
 .how{display:flex;gap:12px;align-items:center;margin:7px 0}.how b{width:30px;height:30px;border-radius:50%;background:var(--or);color:var(--on);display:grid;place-items:center;flex:none}.two{display:flex;gap:10px}.two>*{width:auto;flex:1 1 0}</style>
 <section class="scr" id="learn" hidden><div class="top"><button data-back aria-label="Voltar"></button><div><h2>Aprenda os acordes</h2></div></div><div class="dots" id="dots"></div>
-<div class="huge" id="cN"></div><svg class="dia" id="cD" role="img"></svg><div id="cH"></div><p id="cX" style="color:var(--mut);margin-top:8px"></p><div class="gap"></div>
-<div class="two"><button id="hear">Ouvir</button><button class="cta" id="got" style="flex:1.8 1 0">Consegui, próximo</button></div></section>
+<div class="huge" id="cN"></div><svg class="dia" id="cD" role="img"></svg><p id="eo" role="status" hidden></p><div id="cH"></div><p id="cX" style="color:var(--mut);margin-top:8px"></p><div class="gap"></div>
+<button class="lk" id="eb">Deixar o app ouvir e conferir</button><div class="two"><button id="hear">Ouvir</button><button class="cta" id="got" style="flex:1.8 1 0">Consegui, próximo</button></div></section>
 
 <style>
 #play{padding:10px 0 0;overflow:hidden}#play .top{margin:0 10px 4px}
-#vb{position:relative;background:#000;height:clamp(200px,31vh,300px)}#vf,#vf iframe{width:100%;height:100%;border:0;display:block}#mv{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}#vb.snd{height:56px}#vm{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;background:#000}#play.v #neck{height:112px}#play.v #nn{font-size:26px;top:2px}#play.v #nx{font-size:16px;top:2px;padding:0 10px;display:flex;gap:8px;align-items:center}
+#vb{position:relative;background:#000;height:clamp(200px,25vh,300px)}#vf,#vf iframe{width:100%;height:100%;border:0;display:block}#mv{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}#vb.snd{height:56px}#vm{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;background:#000}#play.v #neck{height:112px}#play.v #nn{font-size:26px;top:2px}#play.v #nx{font-size:16px;top:2px;padding:0 10px;display:flex;gap:8px;align-items:center}
 #nb{position:relative;background:#1a0e06;padding:0;border-radius:0}#neck{display:block;width:100%;height:clamp(150px,27vh,210px)}
 #nn{position:absolute;left:14px;top:6px;font-size:36px;font-weight:800;color:var(--gold)}#nx{position:absolute;right:14px;top:8px;background:#07110fd9;border-radius:12px;padding:4px 12px;text-align:center;font-weight:800;font-size:19px}
 #cnt{position:absolute;inset:0;display:grid;place-items:center;font-size:84px;font-weight:800;text-shadow:0 2px 14px #000;pointer-events:none}
 #lane{position:relative;height:54px;background:#0c1815;overflow:hidden}#belt{position:absolute;inset:6px auto 6px 25%;will-change:transform}#belt i{position:absolute;top:0;height:42px;border-radius:9px;background:var(--up);font:800 18px/42px Figtree,sans-serif;padding-left:10px;overflow:hidden;white-space:nowrap}#belt i.cur{background:var(--or);color:var(--on)}#hit{position:absolute;left:25%;inset-block:0;width:3px;background:#fff}
+#eo{text-align:center;color:var(--gold);font-weight:600;margin-bottom:4px}#eo.ok{color:#7fe0a0;font-size:20px}
+#tl{padding:0}#tw{position:relative;height:34px}#tb{position:absolute;inset:8px 0}#tb i{position:absolute;top:0;bottom:0;border-radius:4px;font:600 12px/18px Figtree,sans-serif;color:#fff;overflow:hidden;white-space:nowrap;padding-left:5px;text-shadow:0 1px 2px #0009}#th{position:absolute;top:-6px;bottom:-6px;width:5px;margin-left:-2px;border-radius:3px;background:#fff;box-shadow:0 0 0 2px #07110f}
+#tr{position:absolute;inset:0;width:100%;height:34px;min-height:0;margin:0;opacity:0;cursor:pointer;touch-action:none}#tw:focus-within{outline:2px solid var(--gold);border-radius:6px}.tt{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}.tt b{color:#fff}
+#pw{display:flex;gap:8px;align-items:center;justify-content:center}#pw button{padding:0 4px;font-size:15px;flex:1 1 0;width:auto}#pw #go{flex:2.2 1 0;font-size:18px}#pw #go.rd{flex:none;width:62px;height:62px;min-height:62px;border-radius:50%;display:grid;place-items:center;padding:0}#go.rd svg{width:30px;height:30px;fill:currentColor}#lp.on{background:var(--gold);color:var(--on)}
+#dG{display:flex;justify-content:center;gap:10px;margin:4px 0 12px}#dG i{color:#3a4a45}#dG svg{width:52px;height:52px;fill:currentColor}#dG i.on{color:var(--gold);animation:pop .45s backwards}@keyframes pop{0%{transform:scale(0) rotate(-40deg)}70%{transform:scale(1.25)}}
 #hd{display:grid;grid-template-columns:repeat(16,1fr);background:#0c1815;padding:2px 6px 4px;text-align:center}#hd i{font:800 18px/1.2 Figtree,sans-serif;color:var(--mut);border-radius:6px}#hd small{font-size:12px;height:15px;line-height:15px}#hd i.on{background:var(--or);color:var(--on)}#hd i.on small{color:var(--on)}
 #sheet{flex:1 1 0!important;min-height:0;overflow-y:auto;padding:8px 12px;text-align:center;position:relative}#sheet::after{content:"";display:block;height:18vh}
 .ln{display:flex;flex-wrap:wrap;justify-content:center;padding:4px 8px;border-radius:12px;color:var(--mut);font-size:18px}.ln.act{background:#5a310d;color:#fff;font-weight:600}.sec{font-weight:800;margin:10px 0 2px;color:var(--mut);font-size:14px}
@@ -78,18 +91,19 @@ input,textarea{width:100%;min-height:48px;border:1px solid #3a4a45;border-radius
 <div id="vb" hidden><video id="mv" playsinline hidden></video><div id="vf"><div id="yp"></div></div><p id="vm" role="status"></p></div>
 <button id="nb" aria-label="Braço do cavaquinho"><svg id="neck" role="img"></svg><span id="nn"></span><span id="nx"><small>Depois vem</small><span id="nxn"></span></span><span id="cnt"></span></button>
 <div id="lane"><div id="belt"></div><div id="hit"></div></div><div id="hd" aria-hidden="true"></div><div id="sheet"></div>
-<div id="ctl"><div class="seg" id="sw"><button data-k="me">No meu ritmo</button><button data-k="auto">App marcando</button></div><div class="seg" id="spd"><button data-v=".6">Devagar</button><button data-v=".8">Médio</button><button data-v="1">Normal</button></div>
-<div class="two" id="go2"><button id="bk" style="flex:.7 1 0">Anterior</button><button class="cta" id="go"></button></div>
-<button id="rv">O acorde trocou agora</button><button class="lk" id="vz" style="min-height:40px"></button><div class="two" id="fit"><button class="lk" data-f="2">Trocou cedo demais</button><button class="lk" data-f=".5">Trocou tarde demais</button></div></div></section>
+<div id="ctl"><div id="tl"><div id="tw"><div id="tb"></div><input type="range" id="tr" step="0.1" aria-label="Posição na música"></div><div class="tt"><span id="ta"></span><b id="tn"></b><span id="tz"></span></div></div>
+<button class="lk" id="ep">Deixar o app ouvir e conferir</button><div id="pw"><button id="sp" aria-label="Velocidade"></button><button id="bk">Anterior</button><button id="b5" aria-label="Voltar 5 segundos">−5 s</button><button class="cta" id="go"></button><button id="f5" aria-label="Avançar 5 segundos">+5 s</button><button id="lp">Repetir</button></div>
+<button class="lk" id="rv" style="min-height:40px">O acorde trocou agora</button></div></section>
 
 <section class="scr" id="tuner" hidden><div class="top"><button data-back aria-label="Voltar"></button><div><h2>Afine o cavaquinho</h2></div></div><p style="margin-bottom:16px">Toque numa corda aqui, ouça e gire a tarraxa até a sua soar igual. A 1ª é a mais fina, a de baixo.</p><div id="tB"></div><div class="gap"></div><button class="cta" id="tOk">Afinei, continuar</button></section>
 </div>
 <style>dialog{border:0;border-radius:24px;background:var(--card);color:var(--ink);width:min(480px,calc(100% - 28px));padding:22px}dialog::backdrop{background:#000b}dialog h2{font-size:26px;line-height:1.15;margin-bottom:8px}dialog button{margin-top:12px}</style>
-<dialog id="dlg"><small id="dS"></small><h2 id="dT"></h2><p id="dD"></p><button class="cta" id="dA"></button><button id="dB"></button><button class="lk" id="dC"></button></dialog>
+<dialog id="dlg"><div id="dG" role="img" hidden></div><small id="dS"></small><h2 id="dT"></h2><p id="dD"></p><button class="cta" id="dA"></button><button id="dB"></button><button class="lk" id="dC"></button></dialog>
 <style>#mfl{position:relative;overflow:hidden;display:grid;place-items:center;margin-top:12px}#mfl input{position:absolute;inset:0;height:100%;opacity:0;cursor:pointer}#wP{height:10px;border-radius:10px;background:var(--up);overflow:hidden;margin-top:16px}#wB{height:100%;width:0;background:var(--or);transition:width .3s}</style>
-<dialog id="dY"><small>Nível 3</small><h2>Toque com a música</h2>
-<div id="mY"><p>Cole o link do vídeo no YouTube. Ele toca aqui mesmo, com os acordes passando embaixo.</p><input id="yl" inputmode="url" aria-label="Link do YouTube" placeholder="https://youtu.be/..." style="margin-top:10px"><p id="ye" role="status" style="color:var(--gold)"></p><button class="cta" id="ys">Usar este vídeo</button></div>
+<dialog id="dO"><h2>Opções da música</h2><button id="cv">Trocar o vídeo ou a música</button><button id="rc">Aprender o tempo de novo</button><button id="sc"></button><button id="ez"></button><button id="re">Colar a cifra de novo</button><button id="rp">Ficou fora do tempo? Enviar relatório</button><button class="lk">Fechar</button></dialog>
+<dialog id="dY"><h2>A música original</h2>
+<div id="mY"><p>Cole o link do vídeo no YouTube. <strong style="color:var(--gold)">Não use gravação ao vivo, use a de estúdio.</strong></p><input id="yl" inputmode="url" aria-label="Link do YouTube" placeholder="https://youtu.be/..." style="margin-top:10px"><p id="ye" role="status" style="color:var(--gold)"></p><button class="cta" id="ys">Usar este vídeo</button></div>
 <p id="mN">O vídeo do YouTube toca dentro do app quando ele está publicado como site. Aqui no Claude, vídeos de outros sites são bloqueados.</p>
-<label class="b lk" id="mfl">Usar um arquivo do celular<input id="mf" type="file" accept="audio/*,video/*"></label><button id="yx">Voltar</button></dialog>
+<label class="b lk" id="mfl">Usar o MP3 do celular<input id="mf" type="file" accept="audio/*,video/*"></label><button id="yx">Voltar</button></dialog>
 <dialog id="dW"><h2>Um instante</h2><p id="wT" role="status"></p><div id="wP"><div id="wB"></div></div></dialog>
-<script src="sound.js"></script><script src="music.js"></script><script src="songs.js"></script><script src="aulas.js"></script><script src="famosas.js"></script><script src="art.js"></script><script src="align.js"></script><script src="app.js"></script></body></html>
+<script src="sound.js"></script><script src="music.js"></script><script src="songs.js"></script><script src="aulas.js"></script><script src="famosas.js"></script><script src="art.js"></script><script src="ear.js"></script><script src="align.js"></script><script src="app.js"></script></body></html>

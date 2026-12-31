@@ -3,7 +3,7 @@ const CC='https://www.cifraclub.com.br/';
 // tom da cifra; andamento em 2/4 publicado para a gravação (metade quando a fonte conta em dobro)
 const TOM=['Bm','C','C','Gm','E','E','A','D','Bb','D'],BPM=[89,91,67.5,78,68,60,75.5,70.5,81,66.5];
 const FAMOSAS=[
-['Deixa Acontecer','Grupo Revelação','Ylwpvix9Cg0','revelacao/deixa-acontecer/'],
+['Deixa Acontecer','Grupo Revelação','a5GguQmkQb8','revelacao/deixa-acontecer/'],
 ['Preciso Te Amar','Grupo Revelação','cOm78Ezo-5Y','revelacao/preciso-te-amar/'],
 ['Até Que Durou','Péricles','bLOWe4Quq4E','pericles/ate-que-durou/'],
 ['Cheia de Manias','Raça Negra','P08uCo_uo8o','raca-negra/cheia-de-manias/'],
