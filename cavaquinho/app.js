@@ -3,6 +3,7 @@ const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#
 let st={songs:{},stat:{}};
 try{st={...st,...JSON.parse(localStorage.cavaco1||'{}')}}catch(e){}
 const save=()=>{try{localStorage.cavaco1=JSON.stringify(st)}catch(e){}};
+for(const k in st.songs){const q=st.songs[k];if(q&&(q.vt||q.fx||q.ouv))for(const z of['vt','fx','ouv','sh','bpm','bs','ok'])delete q[z]}
 const doneL=()=>st.stat.les||(st.stat.les=[]);
 const SITE=/^http/.test(location.protocol)&&window.top===window;
 const BASE=[...ORIG,...AUS],FAM=id=>FAMOSAS.find(x=>x.id===id);
@@ -41,7 +42,7 @@ const shape=c=>{const a=shapes(c,K),i=st.pos?.[c]||0;return a[i%a.length]};
 const hearC=async c=>{await boot();strum(c,ac.currentTime+.04,0,.55,0)};
 
 // ---- música aberta
-let S,P,names=[],start=[],ev=[],total=0,cur=-1,on=false,pos=0,t0=0,ei=0,raf,tm,mode='me',les=null,speed=.6,px=60;
+let S,P,seq=null,nm0=[],names=[],start=[],ev=[],total=0,cur=-1,on=false,pos=0,t0=0,ei=0,raf,tm,mode='me',les=null,speed=.6,px=60;
 const isEasy=()=>!BASE.some(b=>b.id===S.id)&&S.easy!==false;
 function load(id){halt();S=get(id);P=parse(S.raw||'');names=P.chords.map(c=>isEasy()?easy(c):c);pos=0;cur=-1}
 const uniq=()=>{const n={};names.forEach(c=>n[c]=(n[c]||0)+1);return Object.keys(n).sort((a,b)=>n[b]-n[a])};
@@ -51,7 +52,7 @@ const BAT=[[0,0,1,.42],[2,0,.62,.3],[4,0,.85,.2],[5,1,.7,.42],[7,0,.9,.42],[9,0,
 function build(){
   setTimeout(()=>TTS?.getVoices());
   const sec=60/S.bpm,q=sec/4;start=[];ev=[];let b=0;
-  const own=BASE.some(x=>x.id===S.id),w=weights(P);names.forEach((c,i)=>{start[i]=b*sec;b+=own?S.beats:Math.max(1,w[i]*(S.bs||1))});b=Math.round(b*4)/4;total=b*sec;
+  const own=BASE.some(x=>x.id===S.id),w=weights(P);names.forEach((c,i)=>{start[i]=b*sec;b+=own?S.beats:Math.max(1,(S.bd?.[i]||w[i])*(S.bs||1))});b=Math.round(b*4)/4;total=b*sec;
   for(let k=-4;k<0;k++)ev.push({s:k*sec,k:'c'});
   let i=0;
   for(let g=0;g<b*4;g++){const s=g*q;while(i+1<names.length&&start[i+1]<=s+.001)i++;const c=names[i],first=Math.abs(start[i]-s)<.001,h=BAT.find(x=>x[0]===g%16);
@@ -72,25 +73,27 @@ const vMsg=t=>{$('vm').textContent=t;$('vm').hidden=!t};
 function killV(){micOff();cancelAnimationFrame(raf);M=null;try{yt?.destroy()}catch(e){}yt=null;const v=$('mv');v.pause();v.removeAttribute('src');v.load();v.hidden=true;if(murl)URL.revokeObjectURL(murl);murl=null;$('vb').hidden=true;$('vf').innerHTML='<div id="yp"></div>'}
 // monta a linha do tempo: marcada, encaixada pelo áudio ou estimada pela duração
 function timeline(dur){
-  const w=weights(P);
-  if(S.vt?.length===names.length)start=S.vt.slice();
+  if(S.cal){setTl(S.cal.tl);total=dur||S.cal.end;belt();return}
+  const w=weights(P);seq=null;names=nm0;
+  if(S.et?.length===names.length)start=S.et.slice();
   else{const W=w.reduce((a,b)=>a+b,0),intro=P.out.some(l=>l.k==='sec'&&/intro/i.test(l.t));let a=dur*.05,k=dur*.9/W;
-    if(S.bpm&&(FAM(S.id)||S.fx)){const q=60/S.bpm,off=intro?1:Math.min(16*q,dur*.08),m=[1,2,.5].sort((x,y)=>Math.abs(W*q*x+off-dur*.95)-Math.abs(W*q*y+off-dur*.95))[0];a=off;k=q*m}
-let p=a;start=w.map(x=>{const t=p;p+=x*k;return t})}
+    if(S.bpm&&FAM(S.id)){const q=60/S.bpm,off=intro?1:Math.min(16*q,dur*.08),m=[1,2,.5].sort((x,y)=>Math.abs(W*q*x+off-dur*.95)-Math.abs(W*q*y+off-dur*.95))[0];a=off;k=q*m}
+    let p=a;start=w.map(x=>{const t=p;p+=x*k;return t})}
   total=dur||start[start.length-1]+4;belt();
 }
-// tira da gravação o andamento real e usa no nível 2
-function learnBpm(i,j){const w=weights(P);let r=[];for(let k=Math.max(1,i);k<j;k++){const d=S.vt[k+1]-S.vt[k];if(d>.2)r.push(d/w[k])}if(r.length<4)return;r.sort((a,b)=>a-b);let v=60*(S.bs||1)/r[r.length>>1],bs=S.bs||1;while(v>112){v/=2;bs/=2}while(v<56){v*=2;bs*=2}put(S.id,{bpm:Math.round(v),bs});S.bpm=Math.round(v);S.bs=bs}
-// a pessoa avisa que trocou agora: acerta este ponto e reajusta o que vem depois
+// sequência real da gravação: o mesmo trecho da cifra pode aparecer várias vezes
+function setTl(tl){seq=tl.map(x=>x[1]);start=tl.map(x=>x[0]);names=seq.map(i=>nm0[i])}
+// a pessoa avisa que trocou agora: acerta este ponto e o que vem depois
 function fixNow(){
-  const t=vNow(),w=weights(P);let j=cur;if(t<start[0])j=0;else if(j+1<names.length&&start[j+1]-t<t-start[j])j++;
-  const a=(S.fx||[]).filter(x=>x.i<j&&x.t<t),l=a[a.length-1],sum=(x,y)=>w.slice(x,y).reduce((p,q)=>p+q,0);
-  let k;if(S.au)k=null;else{const g=(start[names.length-1]-start[0])/Math.max(.1,sum(0,names.length-1));k=l?Math.min(g*2,Math.max(g/2,(t-l.t)/sum(l.i,j))):g}
-  const d=t-start[j];
-  for(let i=j;i<names.length;i++)start[i]=k?t+sum(j,i)*k:start[i]+d;
-  for(let i=j-1;i>=0&&start[i]>=start[i+1];i--)start[i]=start[i+1]-.2;
-  a.push({i:j,t});put(S.id,{vt:start.map(x=>+x.toFixed(2)),fx:a});S.vt=st.songs[S.id].vt;S.fx=a;if(!S.au&&a.length>2)learnBpm(a[0].i,j);cur=-1;belt();draw();
+  const t=vNow();let j=cur;if(t<start[0])j=0;else if(j+1<names.length&&start[j+1]-t<t-start[j])j++;
+  const d=t-start[j];for(let i=j;i<start.length;i++)start[i]+=d;for(let i=j-1;i>=0&&start[i]>=start[i+1];i--)start[i]=start[i+1]-.2;
+  if(S.cal){const c={...S.cal,tl:start.map((x,k)=>[+x.toFixed(2),seq[k]])};put(S.id,{cal:c});S.cal=c}else{put(S.id,{et:start.map(x=>+x.toFixed(2))});S.et=st.songs[S.id].et}
+  cur=-1;belt();draw();
 }
+// guarda o que o app aprendeu ouvindo: tempo, ordem dos trechos, tom e andamento
+const good=r=>r&&r.fit>.2&&r.gain>.12&&r.cover>.45;
+function learnt(r,o={}){put(S.id,{cal:{tl:r.tl,end:r.end,sh:r.sh},bpm:Math.round(r.bpm*10)/10,bd:r.bd,bs:1,et:null,...o});S=get(S.id)}
+async function fitAll(x,C,step){const b=FAM(S.id)?.bpm,on=await onsets(x);let r=await fit(P,x,C,{on,bpm:b});if(b&&!good(r)){step?.();const q=await fit(P,x,C,{on});if(q&&(!r||q.fit>r.fit))r=q}return r}
 async function openV(){
   const id=S.id,same=()=>scr==='play'&&mode==='vid'&&S.id===id;$('vb').hidden=false;vMsg('Abrindo...');
   const f=S.au&&await idb('readonly',o=>o.get(id));if(!same())return;
@@ -105,55 +108,65 @@ async function openV(){
   yt=new YT.Player('yp',{videoId:S.yt,width:'100%',height:'100%',playerVars:{playsinline:1,rel:0},events:{
     onReady:()=>{M={play:()=>yt.playVideo(),pause:()=>yt.pauseVideo(),playing:()=>yt.getPlayerState()===1,now:()=>yt.getCurrentTime()||0,seek:t=>yt.seekTo(t,true)};vMsg('');timeline(yt.getDuration()||210);goUI();loop()},
     onStateChange:async e=>{if(e?.data!==0){goUI();return}
-      if(mic){const ok=await micDone();if(ok)ask('','Pronto! O app aprendeu a música',S.sh?'Os acordes agora passam no tempo dela. A gravação está em outro tom, então os nomes mudam neste nível.':'Os acordes agora passam no tempo dela. É a sua vez.','Tocar com a música',()=>openPlay('vid'),'Voltar',()=>show('song'));
-        else ask('','Não consegui ouvir direito','Aumente o som, tire o fone e tente num lugar silencioso.','Tentar de novo',()=>openPlay('vid'),'Voltar',()=>show('song'));return}
+      if(mic){const ok=await micDone();if(ok)ask('','Pronto! O app aprendeu a música',S.cal.sh?'Da próxima vez, os acordes já começam no tempo certo. A gravação está em outro tom, então os nomes mudam neste nível.':'Da próxima vez, os acordes já começam no tempo certo.','Tocar com a música',()=>openPlay('vid'),'Voltar',()=>show('song'));
+        else ask('','Não consegui acertar o tempo','O som pode ter ficado baixo, ou a cifra é de outra versão da música.','Tentar de novo',()=>openPlay('vid'),'Colar outra cifra',()=>paste(S.id));return}
       finish()},
     onError:()=>vMsg('Este vídeo não pode tocar fora do YouTube. Volte e escolha outro.')}});
 }
-// ouve o vídeo pelo microfone na primeira vez e descobre o tempo dos acordes; o som não é gravado nem enviado
+// ouve pelo microfone enquanto a música toca e vai acertando o tempo ao vivo; o som não é guardado nem enviado
 let mic=null;
-function micOff(){if(!mic)return;const m=mic;mic=null;try{m.n.disconnect();m.s.disconnect()}catch(e){}m.st.getTracks().forEach(t=>t.stop());m.c.close().catch(()=>{});return m}
+function micOff(){if(!mic)return;const m=mic;mic=null;clearInterval(m.tm);try{m.n.disconnect();m.s.disconnect()}catch(e){}m.st.getTracks().forEach(t=>t.stop());m.c.close().catch(()=>{});return m}
 async function micOn(){
   const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
   const c=new(window.AudioContext||window.webkitAudioContext)();await c.resume();
   const s=c.createMediaStreamSource(st),n=c.createScriptProcessor(4096,1,1),z=c.createGain();z.gain.value=0;
-  const dur=yt?.getDuration()||300,x=new Float32Array(Math.ceil((dur+2)*SRA)),R=c.sampleRate/SRA,m={st,c,s,n,x,got:0,dur,id:S.id};
+  const dur=yt?.getDuration()||300,x=new Float32Array(Math.ceil((dur+2)*SRA)),R=c.sampleRate/SRA,m={st,c,s,n,x,got:0,dur,top:0,id:S.id,C:[],f:chromaer(),busy:false,last:0};
   let exp=null;
   n.onaudioprocess=e=>{
     if(!vPlay())return exp=null;const d=e.inputBuffer.getChannelData(0),len=d.length/c.sampleRate,t1=vNow()-.12;
     let t0=t1-len;if(exp!=null&&Math.abs(exp-t0)<.35)t0=exp;exp=t0+len;
     const o=Math.round(t0*SRA),k=Math.floor(d.length/R);
     for(let i=0;i<k;i++){const a=Math.floor(i*R),b=Math.max(a+1,Math.floor((i+1)*R));let v=0;for(let q=a;q<b;q++)v+=d[q];if(o+i>=0&&o+i<x.length)x[o+i]=v/(b-a)}
-    m.got+=len};
-  s.connect(n);n.connect(z).connect(c.destination);mic=m;
+    m.got+=len;m.top=Math.max(m.top,o+k)};
+  s.connect(n);n.connect(z).connect(c.destination);m.tm=setInterval(()=>liveFit(m),700);mic=m;
 }
+const loud=m=>{let e=0,n=0;for(let i=0;i<m.top;i+=50){e+=Math.abs(m.x[i]);n++}return n&&e/n>.0004};
+function frames(m){const T=Math.floor((Math.min(m.top,m.dur*SRA)-FN)/HOP);while(m.C.length<T)m.C.push(m.f(m.x,m.C.length))}
+// a cada poucos segundos, refaz o encaixe com o que já ouviu e prevê o que vem
+async function liveFit(m){
+  if(m!==mic||m.busy)return;frames(m);const t=m.top/SRA;if(t<24||t-m.last<10||!loud(m))return;m.busy=true;m.last=t;
+  try{const x=m.x.subarray(0,m.top),r=await fit(P,x,m.C.slice(),{bpm:FAM(m.id)?.bpm,part:1});
+    if(m===mic&&good(r)){const tl=r.tl.slice(),w=weights(P),q=60/r.bpm*r.m;let[a,i]=tl[tl.length-1];
+      while(i+1<P.chords.length&&a<m.dur){a+=(r.bd[i]?r.bd[i]*60/r.bpm:w[i]*q);tl.push([a,++i])}
+      nm0=P.chords.map(c=>{const y=r.sh?transpose(c,r.sh):c;return isEasy()?easy(y):y});setTl(tl);total=m.dur;cur=-1;belt();draw();if(!m.hit){m.hit=1;goUI()}}
+  }catch(e){}m.busy=false}
 async function micDone(){
-  const m=micOff();if(!m||m.id!==S.id||m.got<m.dur*.7)return false;
-  let e=0;for(let i=0;i<m.x.length;i+=50)e+=Math.abs(m.x[i]);if(e/(m.x.length/50)<.0004)return false;
-  $('dW').showModal();const say=(t,p)=>{$('wT').textContent=t;$('wB').style.width=Math.round(p*100)+'%'};let ok=false;
-  try{const C=await chroma(m.x.subarray(0,Math.floor(m.dur*SRA)),p=>say('Acertando o tempo...',p*.5)),r=await alignCh(P.chords,weights(P),C,p=>say('Encaixando os acordes...',.5+p*.5));
-    ok=r.gain>.04;if(ok){put(S.id,{vt:r.t.map(t=>+t.toFixed(2)),sh:r.sh,fx:null,ouv:1});S=get(S.id);learnBpm(0,P.chords.length-1)}}catch(e){}
+  const m=micOff();if(!m||m.id!==S.id||m.got<m.dur*.6||!loud(m))return false;
+  $('dW').showModal();$('wT').textContent='Guardando o tempo da música...';$('wB').style.width='70%';let ok=false;
+  try{frames(m);const r=await fitAll(m.x.subarray(0,Math.floor(m.dur*SRA)),m.C);ok=good(r);if(ok)learnt(r)}catch(e){}
   $('dW').close();return ok;
 }
 function firstListen(){
-  ask('Só na primeira vez','Deixe o app ouvir a música','Aumente o som, deixe o celular parado e não toque ainda. O app ouve a música inteira pelo microfone e acerta os acordes sozinho. Nada é gravado.','Ouvir e acertar',async()=>{
+  ask('Só na primeira vez','Vamos acertar o tempo','O app ouve a música pelo microfone e vai encaixando os acordes enquanto ela toca. Pode tocar junto. Deixe o som sair pelo celular, sem fone.','Tocar e ir acertando',async()=>{
     try{await micOn()}catch(e){ask('','Sem o microfone','Tudo bem: os acordes vão passar num tempo aproximado.','Tocar assim',()=>M?.play(),'Voltar',()=>show('song'));return}
-    M?.seek(0);M?.play();goUI()},'Tocar no tempo aproximado',()=>M?.play());
+    M?.seek(0);M?.play();goUI()},'Tocar sem acertar',()=>M?.play(),'Acertar no mudo, em segundos',()=>{show('song');mute()});
 }
-// escuta o arquivo e encaixa os acordes
+function mute(){ask('Sem fazer barulho','Acertar no mudo','O YouTube não deixa o app ouvir um vídeo sem som. Mas, se você tiver a música num arquivo no celular, o app acerta tudo em segundos, em silêncio.','Escolher o arquivo',()=>$('mf').click(),'Voltar')}
+// escuta o arquivo em silêncio e encaixa os acordes
 async function listen(f){
-  $('dW').showModal();const say=(t,p)=>{$('wT').textContent=t;$('wB').style.width=Math.round(p*100)+'%'};say('Abrindo a música...',.03);
+  $('dW').showModal();const say=(t,p)=>{$('wT').textContent=t;$('wB').style.width=Math.round(p*100)+'%'};say('Abrindo a música...',.05);let ok=false;
   try{
     const buf0=await f.arrayBuffer(),A=window.OfflineAudioContext||window.webkitOfflineAudioContext,au=await new Promise((y,n)=>new A(1,1,44100).decodeAudioData(buf0,y,n));
     if(au.duration>900)throw 0;
     const o=new A(1,Math.ceil(au.duration*SRA),SRA),b=o.createBufferSource();b.buffer=au;b.connect(o.destination);b.start();const x=(await o.startRendering()).getChannelData(0);
-    const ch=P.chords,C=await chroma(x,p=>say('Ouvindo a música...',.1+p*.4)),r=await alignCh(ch,weights(P),C,p=>say('Encaixando os acordes...',.5+p*.5));
-    put(S.id,{au:1,vt:r.t.map(t=>+t.toFixed(2)),sh:r.sh,fx:null,ok:r.gain>.06});S=get(S.id);if(S.ok)learnBpm(0,ch.length-1);
-  }catch(e){put(S.id,{au:1,vt:null,sh:0,fx:null,ok:false})}
+    const C=await chroma(x,p=>say('Analisando em silêncio...',.1+p*.6));say('Encaixando os acordes...',.8);
+    const r=await fitAll(x,C);ok=good(r);if(ok)learnt(r,{au:1});
+  }catch(e){}
+  if(!ok)put(S.id,{au:1,cal:null,et:null});
   await idb('readwrite',o=>o.put(f,S.id));$('dW').close();S=get(S.id);
   const g=()=>openPlay('vid');
-  if(!S.ok)ask('','Não consegui acertar o tempo sozinho','A cifra pode ser de outra versão da música. Toque assim mesmo e aperte "Trocou agora" quando o acorde passar fora da hora: o app se corrige.','Tocar',g,'Voltar');
-  else ask('','Pronto!',S.sh?'Os acordes já estão no tempo. Esta gravação está em outro tom, então os nomes dos acordes mudam neste nível.':'Os acordes já estão no tempo da música.','Tocar com a música',g,'Voltar');
+  if(!ok)ask('','Esta cifra não combinou com a gravação','Pode ser de outra versão da música. Dá para tocar com o tempo aproximado ou colar outra cifra.','Tocar assim mesmo',g,'Colar outra cifra',()=>paste(S.id));
+  else ask('','Pronto!',S.cal.sh?'Os acordes estão no tempo da música. A gravação está em outro tom, então os nomes mudam neste nível.':'Os acordes estão no tempo da música, com as repetições.','Tocar com a música',g,'Voltar');
 }
 // ---- voz guia: o aparelho fala a letra no tempo de cada linha
 const TTS=window.speechSynthesis,voz=()=>TTS?.getVoices().filter(v=>/^pt/i.test(v.lang)).sort((a,b)=>/BR/i.test(b.lang)-/BR/i.test(a.lang))[0];
@@ -179,27 +192,28 @@ function draw(){
 function setCur(i){
   cur=i;const c=names[i];$('nn').textContent=c;$('nxn').textContent=names[i+1]||'Fim';neck($('neck'),c,K,shape(c));
   document.querySelectorAll('#play .cur').forEach(e=>e.classList.remove('cur'));document.querySelectorAll('.act').forEach(e=>e.classList.remove('act'));
-  document.querySelectorAll(`#play [data-i="${i}"]`).forEach(e=>{e.classList.add('cur');e.closest('.ln')?.classList.add('act')});
+  document.querySelectorAll(`#belt [data-b="${i}"],#sheet [data-i="${seq?seq[i]:i}"]`).forEach(e=>{e.classList.add('cur');e.closest('.ln')?.classList.add('act')});
   const sh=$('sheet'),e=sh.querySelector('.cur');if(e){const d=e.getBoundingClientRect().top-sh.getBoundingClientRect().top;if(d<6||d>sh.clientHeight*.5)sh.scrollTo({top:sh.scrollTop+d-sh.clientHeight*.12,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
 }
 function goUI(){
   const v=mode==='vid',m=manual();
   $('go').textContent=v?(vPlay()?'Pausar':'Tocar'):m?(cur>=names.length-1?'Terminei':'Próximo acorde'):on?'Parar':pos>0?'Continuar':'Tocar junto';
   $('bk').hidden=!m;$('spd').hidden=m||v;$('fit').hidden=m||v||les!=null||BASE.some(b=>b.id===S.id);$('rv').hidden=!v;$('sw').hidden=v||les!=null;
-  $('vz').hidden=m||v||!TTS||!hasLyr();$('vz').textContent=st.voz!==0?'Voz guia: ligada':'Voz guia: desligada';$('lane').hidden=m;$('yS').textContent=m?'Faça o acorde, toque e aperte Próximo':mic?'Ouvindo a música. Só escute desta vez':'Troque quando chegar na linha branca';if(mic)$('rv').hidden=true;$('play').classList.toggle('v',v);
+  $('vz').hidden=m||v||!TTS||!hasLyr();$('vz').textContent=st.voz!==0?'Voz guia: ligada':'Voz guia: desligada';$('lane').hidden=m;$('yS').textContent=m?'Faça o acorde, toque e aperte Próximo':mic?(mic.hit?'Tempo encontrado. Pode tocar junto':'Ouvindo para achar o tempo...'):'Troque quando chegar na linha branca';if(mic)$('rv').hidden=true;$('play').classList.toggle('v',v);
   $('spd').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.v===speed));$('sw').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.k===mode));
 }
 function belt(){
+  if(mode==='vid')$('sheet').querySelectorAll('[data-i]').forEach(b=>b.textContent=nm0[+b.dataset.i]);
   const g=start.slice(1).map((s,i)=>s-start[i]).sort((a,b)=>a-b);px=Math.max(36,Math.min(130,110/Math.max(.4,g[g.length>>3]||2)));
-  $('belt').innerHTML=names.map((c,i)=>`<i data-i="${i}" style="left:${start[i]*px}px;width:${Math.max(8,((start[i+1]??total)-start[i])*px-4)}px">${esc(c)}</i>`).join('');
+  $('belt').innerHTML=names.map((c,i)=>`<i data-b="${i}" style="left:${start[i]*px}px;width:${Math.max(8,((start[i+1]??total)-start[i])*px-4)}px">${esc(c)}</i>`).join('');
 }
 function openPlay(m){
-  halt();mode=m;pos=0;cur=-1;names=P.chords.map(c=>{const t=m==='vid'&&S.sh?transpose(c,S.sh):c;return isEasy()?easy(t):t});build();$('yT').textContent=S.name;$('nn').textContent='';belt();
+  halt();mode=m;pos=0;cur=-1;seq=null;nm0=names=P.chords.map(c=>{const t=m==='vid'&&S.cal?.sh?transpose(c,S.cal.sh):c;return isEasy()?easy(t):t});build();$('yT').textContent=S.name;$('nn').textContent='';belt();
   $('sheet').innerHTML=P.out.map(l=>l.k==='gap'?'<div style="height:10px"></div>':l.k==='sec'?`<div class="sec">${esc(l.t)}</div>`:`<div class="ln">${l.seg.map(g=>`<span class="sg">${g.c!=null?`<button data-i="${g.c}">${esc(names[g.c])}</button>`:l.seg.some(x=>x.c!=null)?'<i></i>':''}<span>${esc(g.t||'')}</span></span>`).join('')}</div>`).join('');
   $('sheet').scrollTop=0;show('play');draw();goUI();if(m==='vid')openV();
 }
 // ao terminar
-function ask(s,t,d,a,fa,b,fb){$('dS').textContent=s;$('dT').textContent=t;$('dD').textContent=d;$('dA').textContent=a;$('dB').textContent=b;$('dA').onclick=()=>{$('dlg').close();fa()};$('dB').onclick=()=>{$('dlg').close();fb&&fb()};$('dlg').showModal()}
+function ask(s,t,d,a,fa,b,fb,c,fc){$('dC').hidden=!c;$('dC').textContent=c||'';$('dC').onclick=()=>{$('dlg').close();fc()};$('dS').textContent=s;$('dT').textContent=t;$('dD').textContent=d;$('dA').textContent=a;$('dB').textContent=b;$('dA').onclick=()=>{$('dlg').close();fa()};$('dB').onclick=()=>{$('dlg').close();fb&&fb()};$('dlg').showModal()}
 function finish(){
   draw();goUI();
   if(les!=null){const i=les;if(!doneL().includes(i))doneL().push(i);save();
@@ -239,7 +253,7 @@ const R={
   course(){$('cL').innerHTML=AULAS.map((a,i)=>`<button class="it" data-l="${i}"><span>${i+1}. ${a.t}</span><em>${doneL().includes(i)?'Feita':''}</em></button>`).join('')},
   song(){load(S.id);const w=Math.min(3,S.step||0),u=uniq(),nx=Math.min(3,w+1);$('sT').textContent=S.name;$('sA').textContent=S.artist||'';
     $('ways').innerHTML=[['Treine os acordes',`São ${u.length}: ${u.slice(0,8).join(', ')}${u.length>8?'...':''}`],['Treine com a cifra','No seu ritmo ou com o app marcando'],['Toque com a música',SITE?'Vídeo em cima, acordes no tempo dela':S.au?'Os acordes passam no tempo dela':'Com o vídeo do YouTube, no site do app']].map(([t,d],i)=>`<button class="way${i+1===nx?' nx':''}" data-w="${i+1}"><b class="n">${w>i?ic('ok'):i+1}</b><span><small>Nível ${i+1}</small>${t}<small>${esc(d)}</small></span></button>`).join('');
-    const b=BASE.some(x=>x.id===S.id);$('ways').lastChild.hidden=b;$('re').hidden=$('ez').hidden=$('cv').hidden=b;$('ez').textContent=isEasy()?'Usar os acordes completos da cifra':'Usar acordes mais fáceis';$('cv').textContent='Trocar a música do nível 3';$('cv').hidden=b||!(S.au||S.yt&&SITE)},
+    const b=BASE.some(x=>x.id===S.id);$('ways').lastChild.hidden=b;$('re').hidden=$('ez').hidden=$('cv').hidden=b;$('ez').textContent=isEasy()?'Usar os acordes completos da cifra':'Usar acordes mais fáceis';$('cv').textContent='Trocar a música do nível 3';$('cv').hidden=b||!(S.au||S.yt&&SITE);$('rc').hidden=b||!S.cal},
   tuner(){$('tB').innerHTML=[[74,'Ré (fina)'],[71,'Si'],[67,'Sol'],[62,'Ré (grossa)']].map(([m,t],i)=>`<button data-m="${m}" style="display:flex;justify-content:space-between;align-items:center;min-height:62px;margin-bottom:8px"><span>${i+1}ª corda</span><b style="font-size:22px;color:var(--gold)">${t}</b></button>`).join('')}
 };
 let scr='';
@@ -257,23 +271,23 @@ function paste(id,r='',n=''){pid=id;const s=id&&get(id);$('pT').textContent=s?s.
 $('raw').oninput=check;$('fn').oninput=()=>{link();keep()};
 $('pk').innerHTML=['C','D','E','F','G','A','B','Cm','Dm','Em','Fm','Gm','Am','Bm','C7','D7','E7','F7','G7','A7','B7'].map(c=>`<button data-p="${c}">${c}</button>`).join('')+'<button data-p="" aria-label="Apagar o último" style="grid-column:span 4">Apagar o último</button>';
 $('pk').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const v=$('raw').value.trimEnd();$('raw').value=b.dataset.p?(v?v+'  ':'')+b.dataset.p:v.replace(/\s*\S+$/,'');check()};
-$('save').onclick=()=>{const id=pid||'u'+Date.now(),o=st.songs[id]||{},raw=$('raw').value;st.songs[id]={...o,raw,step:0,bt:null,vt:null,fx:null,sh:0,au:0,...(FAM(id)?{}:{name:$('fn').value.trim()||o.name||'Minha música'})};save();try{localStorage.removeItem('cavaco1p')}catch(e){}openSong(id)};
+$('save').onclick=()=>{const id=pid||'u'+Date.now(),o=st.songs[id]||{},raw=$('raw').value;st.songs[id]={...o,raw,step:0,bt:null,cal:null,et:null,bd:null,bs:1,bpm:FAM(id)?.bpm,au:0,...(FAM(id)?{}:{name:$('fn').value.trim()||o.name||'Minha música'})};save();try{localStorage.removeItem('cavaco1p')}catch(e){}openSong(id)};
 // ---- botões
 $('vz').onclick=()=>{st.voz=st.voz!==0?0:1;save();if(!st.voz)TTS?.cancel();goUI()};
 $('rv').onclick=()=>{if(M)fixNow()};
 $('sw').onclick=e=>{const b=e.target.closest('[data-k]');if(b&&b.dataset.k!==mode){speed=.6;openPlay(b.dataset.k)}};
-$('cv').onclick=pick;$('yx').onclick=()=>$('dY').close();
+$('cv').onclick=pick;$('rc').onclick=()=>{put(S.id,{cal:null,et:null,bd:null,...(S.au?{au:0}:{})});show('song');level3()};$('yx').onclick=()=>$('dY').close();
 $('mf').onchange=()=>{const f=$('mf').files[0];$('mf').value='';if(!f)return;$('dY').close();listen(f)};
 $('ys').onclick=()=>{const m=$('yl').value.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([\w-]{11})/);if(!m){$('ye').textContent='Esse link não parece ser de um vídeo do YouTube.';return}
-  const same=S.yt===m[1]&&!S.au;put(S.id,{yt:m[1],src:'yt',au:0,sh:0,ouv:0,...(same?{}:{vt:null,fx:null})});S=get(S.id);$('dY').close();openPlay('vid')};
+  const same=S.yt===m[1]&&!S.au;put(S.id,{yt:m[1],src:'yt',au:0,...(same?{}:{cal:null,et:null,bd:null})});S=get(S.id);$('dY').close();openPlay('vid')};
 $('other').onclick=()=>paste(null);$('re').onclick=()=>paste(S.id,S.raw);
 $('ez').onclick=()=>{put(S.id,{easy:!isEasy()});load(S.id);show('song')};
 $('go').onclick=async()=>{
-  if(mode==='vid'){if(M){if(vPlay())M.pause();else if(yt&&!S.vt&&!mic&&!S.nm&&navigator.mediaDevices?.getUserMedia){S.nm=1;firstListen()}else M.play()}return}
+  if(mode==='vid'){if(M){if(vPlay())M.pause();else if(yt&&!S.cal&&!mic&&!S.nm&&navigator.mediaDevices?.getUserMedia){S.nm=1;firstListen()}else M.play()}return}
   if(mode==='me'){if(cur>=names.length-1){finish();return}setCur(cur+1);goUI();hearC(names[cur])}else if(on){halt();goUI()}else{if(TTS&&st.voz!==0){const u=new SpeechSynthesisUtterance(' ');u.volume=0;TTS.speak(u)}startA()}};
 $('bk').onclick=()=>{setCur(Math.max(0,cur-1));goUI();hearC(names[cur])};
 $('nb').onclick=()=>{if(!on&&mode!=='vid')hearC(names[Math.max(0,cur)])};
-$('sheet').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const i=+b.dataset.i;if(mode==='vid'){if(M)M.seek(Math.max(0,start[i]));return}if(mode==='me'){setCur(i);goUI();hearC(names[i])}else{pos=start[i];if(on)seek();draw();goUI()}};
+$('sheet').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const i=+b.dataset.i;if(mode==='vid'){if(M&&!mic){const t=vNow(),k=start.map((x,q)=>[x,q]).filter(([,q])=>(seq?seq[q]:q)===i).sort((a,b)=>Math.abs(a[0]-t)-Math.abs(b[0]-t))[0];if(k)M.seek(Math.max(0,k[0]))}return}if(mode==='me'){setCur(i);goUI();hearC(names[i])}else{pos=start[i];if(on)seek();draw();goUI()}};
 $('spd').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;if(on)pos=now();speed=+b.dataset.v;if(on)seek();goUI()};
 $('fit').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;const n=Math.min(4,Math.max(.25,(S.bs||1)*+b.dataset.f));halt();put(S.id,{bs:n});S.bs=n;openPlay('auto');startA()};
 document.addEventListener('click',e=>{const t=q=>e.target.closest(q);let b;

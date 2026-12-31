@@ -7,41 +7,76 @@ function fftMag(x,off,win,re,im){
     for(let i=0;i<N;i+=l){let cr=1,ci=0;for(let k=0;k<h;k++){const p=i+k,q=p+h,tr=re[q]*cr-im[q]*ci,ti=re[q]*ci+im[q]*cr;re[q]=re[p]-tr;im[q]=im[p]-ti;re[p]+=tr;im[p]+=ti;const n=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=n}}}
 }
 // energia de cada uma das 12 notas ao longo do tempo
-async function chroma(x,step){
-  const win=new Float32Array(FN),re=new Float32Array(FN),im=new Float32Array(FN),T=Math.max(1,Math.floor((x.length-FN)/HOP)),bin=[],out=[];
+function chromaer(){
+  const win=new Float32Array(FN),re=new Float32Array(FN),im=new Float32Array(FN),bin=[];
   for(let i=0;i<FN;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/FN);
   for(let k=1;k<FN/2;k++){const f=k*SRA/FN;if(f<75||f>1700)continue;const m=69+12*Math.log2(f/440),d=m-Math.round(m);bin.push([k,((Math.round(m)%12)+12)%12,Math.exp(-(d*d)/.06)])}
-  for(let t=0;t<T;t++){fftMag(x,t*HOP,win,re,im);const c=new Float32Array(12);
+  return(x,t)=>{fftMag(x,t*HOP,win,re,im);const c=new Float32Array(12);
     for(const[k,p,w]of bin)c[p]+=w*Math.log1p(30*Math.hypot(re[k],im[k])/FN*8);
-    const mn=Math.min(...c);let n=0;for(let i=0;i<12;i++){c[i]-=mn;n+=c[i]*c[i]}n=Math.sqrt(n)||1;for(let i=0;i<12;i++)c[i]/=n;out.push(c);
-    if(step&&t%60===0){step(t/T);await new Promise(r=>setTimeout(r))}}
+    const mn=Math.min(...c);let n=0;for(let i=0;i<12;i++){c[i]-=mn;n+=c[i]*c[i]}n=Math.sqrt(n)||1;for(let i=0;i<12;i++)c[i]/=n;return c}}
+async function chroma(x,step){
+  const f=chromaer(),T=Math.max(1,Math.floor((x.length-FN)/HOP)),out=[];
+  for(let t=0;t<T;t++){out.push(f(x,t));if(step&&t%60===0){step(t/T);await new Promise(r=>setTimeout(r))}}
   return out;
 }
-function tmpl(ch,sh){const v=new Float32Array(12),r=pc(ch)+sh;tones(ch).all.forEach((t,i)=>v[(r+t+24)%12]=i===0?1:t===7?.8:t===3||t===4?.9:.5);let n=0;for(const a of v)n+=a*a;n=Math.sqrt(n);return v.map(a=>a/n)}
-// ch: acordes; w: duração relativa esperada; C: chroma. Devolve {t:[segundos], sh:mudança de tom}
-async function alignCh(ch,w,C,step){
-  const dt=HOP/SRA,T=C.length,N=ch.length,u=[...new Set(ch)],W=w.reduce((a,b)=>a+b,0);
-  // tom da gravação: compara as notas da música inteira com as dos acordes
-  const tot=new Float32Array(12);C.forEach(c=>c.forEach((v,i)=>tot[i]+=v));const mean=tot.reduce((a,b)=>a+b)/12;
-  const sc=[];for(let sh=0;sh<12;sh++){const h=new Float32Array(12);ch.forEach((c,i)=>tmpl(c,sh).forEach((v,k)=>h[k]+=v*w[i]));const mh=h.reduce((a,b)=>a+b)/12;let a=0,b=0,d=0;for(let k=0;k<12;k++){a+=(h[k]-mh)*(tot[k]-mean);b+=(h[k]-mh)**2;d+=(tot[k]-mean)**2}sc.push({sh,s:a/Math.sqrt(b*d||1)+(sh===0?.04:0)})}
-  const cand=sc.sort((a,b)=>b.s-a.s).slice(0,3).map(x=>x.sh);if(!cand.includes(0))cand.push(0);
-  let best=null,k=0;const scales=[1,.8,.62,.48],tot2=cand.length*scales.length;
-  for(const sh of cand){
-    const tp=u.map(c=>tmpl(c,sh)),E=tp.map(v=>{const p=new Float64Array(T+1);for(let t=0;t<T;t++){let d=0;for(let i=0;i<12;i++)d+=v[i]*C[t][i];p[t+1]=p[t]+1-d}return p});
-    const G=new Float64Array(T+1);for(let t=0;t<T;t++){let m=0;for(const p of E)m+=p[t+1]-p[t];G[t+1]=G[t]+m/E.length+.015}
-    const id=ch.map(c=>u.indexOf(c));
-    for(const sca of scales){
-      if(step)step(k++/tot2);await new Promise(r=>setTimeout(r));
-      const per=T*.96*sca/W;let prev=new Float64Array(T+1);for(let t=0;t<=T;t++)prev[t]=G[t];const bk=[];
-      for(let n=0;n<N;n++){const cur=new Float64Array(T+1).fill(1e9),b=new Int32Array(T+1),ex=Math.max(3,w[n]*per),lo=Math.max(2,Math.floor(ex*.35)),hi=Math.ceil(ex*2.6),e=E[id[n]],pen=[];for(let d=lo;d<=hi;d++)pen[d]=.9*Math.log(d/ex)**2;
-        for(let t=lo;t<=T;t++){let m=1e9,a=0;for(let d=lo;d<=hi&&d<=t;d++){const c=prev[t-d]+e[t]-e[t-d]+pen[d];if(c<m){m=c;a=d}}cur[t]=m;b[t]=a}
-        bk.push(b);prev=cur}
-      let m=1e9,at=T;for(let t=0;t<=T;t++){const c=prev[t]+G[T]-G[t];if(c<m){m=c;at=t}}
-      if(sh)m+=T*.006;
-      if(!best||m<best.m){const r=[];let t=at;for(let n=N-1;n>=0;n--){t-=bk[n][t];r[n]=t*dt+FN/SRA/2*.55}best={m,t:r,sh,end:at*dt,gain:(G[T]-m)/T}}
+// força dos ataques, para achar a batida (um valor a cada 512 amostras)
+async function onsets(x){
+  const N=512,out=[];let p=null;const B=[[0,.02],[.02,.1],[.1,.35],[.35,1]];
+  for(let o=0;o+1024<=x.length;o+=N){
+    let lp=0,hp=0,z=0,l=0;for(let i=0;i<1024;i++){const v=x[o+i];l+=.08*(v-l);lp+=l*l;const h=v-l;z+=Math.abs(h-hp);hp=h}
+    const e=[Math.log1p(lp*4),Math.log1p(z*.5)];out.push(p?Math.max(0,e[0]-p[0])*1.2+Math.max(0,e[1]-p[1]):0);p=e;if(o%(N*2000)===0)await new Promise(r=>setTimeout(r))}
+  const m=out.map((v,i)=>{let s=0,n=0;for(let k=Math.max(0,i-20);k<Math.min(out.length,i+20);k++){s+=out[k];n++}return Math.max(0,v-s/n)});
+  const sd=Math.sqrt(m.reduce((a,b)=>a+b*b,0)/m.length)||1;return m.map(v=>v/sd);
+}
+// batidas: escolhe o andamento perto do esperado e segue as variações
+function beats(on,bpm){
+  const f=SRA/512,cand=[];const lo=bpm?bpm*.9:62,hi=bpm?bpm*1.1:108;
+  for(let b=lo;b<=hi;b+=.5){const P=60*f/b;let s=0;for(const[m,w]of[[1,1],[2,.8],[4,.6],[.5,.4]]){const d=Math.round(P*m);let c=0;for(let i=d;i<on.length;i++)c+=on[i]*on[i-d];s+=w*c/on.length}cand.push([s*(bpm?Math.exp(-(((b/bpm-1)/.06)**2)/2):Math.exp(-((Math.log2(b/82)/.45)**2)/2)),P])}
+  const P=cand.sort((a,b)=>b[0]-a[0])[0][1],n=on.length,D=new Float64Array(n),bk=new Int32Array(n).fill(-1);
+  for(let i=0;i<n;i++){let m=0,k=-1;for(let d=Math.round(P*.75);d<=Math.round(P*1.3);d++){if(i-d<0)break;const c=D[i-d]-60*Math.log(d/P)**2;if(c>m){m=c;k=i-d}}D[i]=on[i]+m;bk[i]=k}
+  let e=n-1;for(let i=Math.max(0,n-Math.round(P));i<n;i++)if(D[i]>D[e])e=i;const r=[];while(e>=0){r.push(e/f);e=bk[e]}r.reverse();
+  while(r.length&&r[0]>P/f*1.2)r.unshift(r[0]-P/f);return{b:r,p:P/f};
+}
+function tmpl(ch,sh){const v=new Float32Array(12),r=pc(ch)+sh;tones(ch).all.forEach((t,i)=>{const w=i===0?1:t===7?.8:t===3||t===4?.95:.55,n=(r+t+24)%12;v[n]+=w;v[(n+7)%12]+=w*.22;v[(n+4)%12]+=w*.08});let m=0;for(const a of v)m+=a/12;let n=0;for(let k=0;k<12;k++){v[k]-=m;n+=v[k]*v[k]}n=Math.sqrt(n);return v.map(a=>a/n)}
+// trechos em que a música pode recomeçar: seções, estrofes e versos
+function blocks(P){const s=[],N=P.chords.length;let big=true;for(const l of P.out){if(l.k!=='ln'){big=true;continue}const c=l.seg.filter(g=>g.c!=null);if(!c.length)continue;s.push({i:c[0].c,big});big=false}
+  const a=new Float64Array(N).fill(9),z=new Float64Array(N).fill(9);s.forEach((x,k)=>{a[x.i]=x.big?0:1.6;const e=(s[k+1]?.i??N)-1;z[e]=!s[k+1]||s[k+1].big?0:1.6});return{a,z}}
+// Encaixe: percorre a música batida a batida, podendo repetir trechos e passar por partes sem cifra.
+// Devolve {tl:[[segundo, índice do acorde]], sh, conf, bpm, bd:[tempos por acorde], end}
+async function fit(P,x,C,o={}){
+  const ch=P.chords,N=ch.length,w0=weights(P),dt=HOP/SRA,{b:bt,p}=beats(o.on||await onsets(x),o.bpm),T=bt.length-1;if(T<16||N<2)return null;
+  // notas de cada batida, descontando o que soa o tempo todo (voz, percussão)
+  const avg=new Float32Array(12);C.forEach(c=>c.forEach((v,k)=>avg[k]+=v/C.length));
+  const Q=[];for(let t=0;t<T;t++){const v=new Float32Array(12);let n=0;const i0=Math.max(0,Math.round((bt[t]-.1)/dt)),i1=Math.min(C.length-1,Math.max(i0,Math.round((bt[t+1]-.22)/dt)));for(let i=i0;i<=i1;i++){for(let k=0;k<12;k++)v[k]+=C[i][k];n++}let m=0;for(let k=0;k<12;k++){v[k]=v[k]/(n||1)-.55*avg[k];m+=v[k]/12}let q=0;for(let k=0;k<12;k++){v[k]-=m;q+=v[k]*v[k]}q=Math.sqrt(q);Q.push(q>1e-4?v.map(a=>a/q):null)}
+  const VOC=[];for(let r=0;r<12;r++)for(const q of['','m','7'])VOC.push(tmpl(SH[r]+q,0));const BE=5,LV=Math.log(VOC.length),dot=(a,b)=>{let s=0;for(let k=0;k<12;k++)s+=a[k]*b[k];return s};
+  const Z=Q.map(q=>q?Math.log(VOC.reduce((s,v)=>s+Math.exp(BE*dot(v,q)),0)):0),{a:A,z:E}=blocks(P);
+  const run=(sh,m,ch=P.chords)=>{
+    const u={};ch.forEach(c=>u[c]??=(()=>{const v=tmpl(c,sh),p=new Float64Array(T+1);for(let t=0;t<T;t++)p[t+1]=p[t]+(Q[t]?Z[t]-BE*dot(v,Q[t]):LV);return p})());
+    const g=LV*.93,GI=2.2,J=3.2,D=Array.from({length:T+1},()=>new Float64Array(N).fill(1e9)),B=Array.from({length:T+1},()=>new Int32Array(N)),F=Array.from({length:T+1},()=>new Int32Array(N)),bestE=new Float64Array(T+1).fill(1e9),be=new Int32Array(T+1).fill(-1),G=new Float64Array(T+1),gb=new Int32Array(T+1).fill(-1);
+    G[0]=0;
+    for(let t=0;t<=T;t++){
+      if(t){G[t]=G[t-1]+g;gb[t]=-2;
+        for(let i=0;i<N;i++){const w=Math.max(1,w0[i]*m),hi=Math.min(t,Math.ceil(w*2)+1),pr=u[ch[i]];let mn=1e9,d0=0,fr=0;
+          for(let d=1;d<=hi;d++){const s=t-d;let e=i?D[s][i-1]:1e9,f=-1;const st=A[i];if(st<9){const j=bestE[s]+J+st;if(j<e){e=j;f=-3}const q=G[s]+st*.6;if(q<e){e=q;f=-4}}
+            const c=e+pr[t]-pr[s]+1.5*Math.log(d/w)**2+(d%2&&w>=2?.5:0);if(c<mn){mn=c;d0=d;fr=f}}
+          D[t][i]=mn;B[t][i]=d0;F[t][i]=fr;
+          const q=mn+E[i];if(q<bestE[t]){bestE[t]=q;be[t]=i}}
+        if(bestE[t]+GI<G[t]){G[t]=bestE[t]+GI;gb[t]=be[t]}}
     }
-  }
-  return best;
+    // termina no fim de um trecho, no meio (música incompleta) ou em parte sem cifra
+    let c=G[T],k=-1;for(let i=0;i<N;i++){const v=D[T][i]+(o.part?0:1.5);if(v<c){c=v;k=i}}
+    return{c,k,D,B,F,be,gb,u,sh,m}};
+  // tom: primeiro uma triagem pelo conjunto da música
+  const tot=new Float32Array(12);Q.forEach(q=>q&&q.forEach((v,k)=>tot[k]+=v));const sc=[];for(let sh=0;sh<12;sh++){let s=0;for(let t=0;t<T;t++)if(Q[t]){let b=-9;for(const c of new Set(ch))b=Math.max(b,dot(tmpl(c,sh),Q[t]));s+=b}sc.push([s,sh])}
+  const cand=o.sh!=null?[o.sh]:[...new Set([0,...sc.sort((a,b)=>b[0]-a[0]).slice(0,5).map(x=>x[1])])];
+  let R=null;for(const sh of cand)for(const m of o.m?[o.m]:[1,.5,2]){const r=run(sh,m);r.c+=sh?3:0;r.c+=m===1?0:3;if(!R||r.c<R.c)R=r;await new Promise(q=>setTimeout(q))}
+  // prova real: com os mesmos acordes embaralhados, o encaixe tem que ficar bem pior
+  let nul=1e9;if(!o.fast)for(const st of[3,7]){const k=ch.map((_,i)=>ch[(i*st+st)%N]);if(new Set(k).size>1)nul=Math.min(nul,run(R.sh,R.m,k).c)}
+  const S=[];let t=T,k=R.k;while(t>0){if(k===-1){const q=R.gb[t];if(q===-2)t--;else if(q>=0)k=q;else break;continue}
+    const d=R.B[t][k],f=R.F[t][k];S.push([t-d,k,d]);t-=d;if(f===-1)k=k-1;else if(f===-3)k=R.be[t];else k=-1}
+  S.reverse();let cost=0,n=0;for(const[s,i,d]of S){cost+=R.u[ch[i]][s+d]-R.u[ch[i]][s];n+=d}
+  const bd=ch.map((_,i)=>{const v=S.filter(x=>x[1]===i).map(x=>x[2]).sort((a,b)=>a-b);return v.length?v[v.length>>1]:0});
+  return{tl:S.map(([s,i])=>[+bt[s].toFixed(2),i]),end:S.length?bt[S[S.length-1][0]+S[S.length-1][2]]:0,sh:R.sh,m:R.m,conf:n?1-cost/n/LV:0,gain:(nul-R.c)/T,fit:1-R.c/T/LV,cover:n/T,bpm:60/p,bd};
 }
 // duração de cada acorde, em tempos, pela posição na letra: um verso cantado dura 8 tempos (4 se for curto)
 function weights(P){
@@ -57,4 +92,4 @@ function weights(P){
     s.forEach((g,k)=>w[g.c]=b[k]);
   }
   return w}
-if(typeof module!=='undefined')module.exports={chroma,alignCh,weights,SRA};
+if(typeof module!=='undefined')module.exports={chroma,fit,weights,SRA};
