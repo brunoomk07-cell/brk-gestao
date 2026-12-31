@@ -179,6 +179,8 @@ function parse1(raw){
     t.forEach((x,k)=>{seg.push({c:chords.length,t:lyr.slice(x.at,k+1<t.length?t[k+1].at:undefined)});chords.push(x.c)});
     out.push({k:'ln',seg});
   }
+  // nome da música e do artista copiados junto no topo não são letra
+  const z=out.findIndex(l=>l.k!=='ln');if(z>0&&z<4&&out.slice(0,z).every(l=>l.seg.every(g=>g.c==null)))for(let i=0;i<z;i++)out[i]={k:'gap'};
   return{out,chords};
 }
 if(typeof module!=='undefined')module.exports={unwrap,easy,parse2,notes,INST,shapes,tones,fingers,parse,transpose,isCh};

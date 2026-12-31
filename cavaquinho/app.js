@@ -158,7 +158,7 @@ async function here(i){
 }
 let tipT;const tip=t=>{$('yS').textContent=t;clearTimeout(tipT);tipT=setTimeout(()=>{if(scr==='play')goUI()},2600)};
 // histórico das calibragens, para achar erros depois. Guarda acordes e medidas, nunca a letra nem o som
-const VER='10',NAV=['home','escola','roda','tools'];
+const VER='11',NAV=['home','escola','roda','tools'];
 function note1(r,how,dur){
   const l={v:VER,d:new Date().toISOString().slice(0,16),id:S.id,n:S.name,how,dur:Math.round(dur||0),ok:!!good(r),ch:P.chords.join(' '),w:weights(P).join(' '),ln:P.out.map(o=>o.k==='sec'?'['+o.t+']':o.k==='ln'?o.seg.filter(g=>g.c!=null).length:'').filter(x=>x!=='').join(' '),fix:[]};
   if(r)Object.assign(l,{fit:+r.fit.toFixed(3),gain:+r.gain.toFixed(3),cover:+r.cover.toFixed(2),bpm:+r.bpm.toFixed(2),sh:r.sh,m:r.m,ph:r.ph,b0:r.b0,q:r.q,tl:r.tl.map(x=>x.join(':')).join(' ')});
@@ -184,7 +184,7 @@ function xray(id){
   const s=get(id),c=s.cal,Q=parse(s.raw).out,tx=n=>Q[n].seg.map(g=>g.t||'').join('').toLowerCase().replace(/[^a-zà-ú]/g,''),sg=[...new Set(Q.map((l,n)=>l.k==='ln'?tx(n):'').filter(x=>x.length>3))];
   if(!c?.tl?.length)return{k:0,t:'Falta ouvir a música',d:[]};if(busyR.has(id)||needs(id))return{k:1,t:'Revisando...',d:[]};
   const end=c.dur||c.end,d=[],oc=c.oc||[],hd=new Set(oc.map(q=>tx(q.n))),miss=sg.filter(x=>!hd.has(x)).length,w=(t,x,g)=>d.push({t,x,g});
-  if(!oc.length)return{k:1,t:'Só pelos acordes, sem conferir a letra',d:[{t:null,x:'Escolha o MP3 da música em Opções para eu ouvir as palavras.'}]};
+  if(!oc.length)return{k:1,t:'Falta ouvir a letra: toque com a música mais uma vez',d:[{t:null,x:'Esta foi gravada antes de eu aprender a ouvir a letra. Abra a música e toque com a gravação uma vez, inteira, com o som alto. Eu refaço sozinho.',g:1}]};
   const R1=c.rest||[],f=oc[0].a,l=oc[oc.length-1].b,c0=(c.tl.find(x=>x[1]>=0)||[0])[0];
   if(f>5)w(Math.max(0,c0-3),c0>4?`Começo: acordes entram em ${mmss(c0)}, letra em ${mmss(f)}`:`Começo: introdução até ${mmss(f)}`);
   for(const[a,b,v]of R1)if(a>f&&b<l+1)w(Math.max(0,a-3),`${v?'Canto que não está na cifra':'Instrumental'} de ${mmss(a)} a ${mmss(b)}`,v);

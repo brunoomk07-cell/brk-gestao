@@ -41,7 +41,7 @@ function align(R,out,o={}){
     for(const[p,u]of arcs){const i=st.length;st.push({n,p,u,q:p+U[u].length});ends[p+U[u].length].push(i)}B.push(b);E.push(ends)});
   const S=st.length,pred=st.map((x,i)=>{const e=E[x.n][x.p],r=e.filter(j=>!x.u||st[j].u!==x.u);return Int32Array.from(x.u?[B[x.n][x.p],...r]:r)}),NEG=-1e9;
   let D=new Float64Array(S).fill(NEG),D2=new Float64Array(S);const bp=new Int32Array(S*T),G=new Float64Array(N+1).fill(NEG),gb=new Int32Array((N+1)*T).fill(-1),from=new Int16Array(N*T);G[0]=0; // G[n+1]: terminou o verso n e espera
-  const jump=(a,b)=>b===a+1?0:V[b].big?JS:(b>a&&b<=a+3?SK:JL);
+  const jump=(a,b)=>b===a+1?0:V[b].big?JS+(b<=a?.4:0)+b*.004:(b>a&&b<=a+3?SK:JL);
   for(let t=0;t<T;t++){const o1=t*nU,bl=P[o1];
     // de onde cada verso pode começar
     const stx=new Float64Array(N);let g1=-1;for(let n=0;n<N;n++){let b=G[n],f=n;for(let k=0;k<=N;k++){if(G[k]<=NEG/2)continue;const c=G[k]-jump(k-1,n);if(c>b){b=c;f=k}}stx[n]=b;from[t*N+n]=f}

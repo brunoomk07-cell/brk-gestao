@@ -149,6 +149,8 @@ function wordFit(P,r0,occ,o={}){
   zones.sort((a,b)=>a[0]-b[0]);const rest=[],hole=[];let z0=0;for(const z of[...zones,[T,T]]){if((z[0]-z0)*60/r0.bpm>=RS)hole.push([z0,z[0]]);z0=Math.max(z0,z[1])}
   for(const[a,b]of hole){rest.push([+bt[a].toFixed(2),+(bt[b]??bt[bt.length-1]).toFixed(2)]);const y=replay(P,a,b,bs,cost,(o.RJ??RJ));if(!y)continue;zones.push([a,b]);const w=new Uint8Array(b-a).fill(1);for(const[s,,d]of r0.S)for(let t=Math.max(s,a);t<Math.min(s+d,b);t++)w[t-a]=0;
     for(let i=0;i<w.length;){let j=i;while(j<w.length&&w[j]===w[i])j++;if(w[i]&&j-i<12)w.fill(0,i,j);i=j}
+    // no fim, quando o som já não combina com acorde nenhum (a música sumiu), para de mandar trocar
+    if(b>=T-1){let m=0,n=0;for(const[s,c,d]of S){const p=cost(ch[c]);m+=p[Math.min(T,s+d)]-p[s];n+=d}m/=n||1;const v=new Float64Array(b-a);for(const[s,c,d]of y){const p=cost(ch[c]);for(let t=s;t<s+d&&t<b;t++)v[t-a]=p[t+1]-p[t]}let e=b-a;while(e>0){let q=0,k=0;for(let t=Math.max(0,e-8);t<e;t++){q+=v[t];k++}if(q/k<m*.45)break;e--}if(b-a-e>=4)w.fill(1,e)}
     for(const[s,c,d]of y){let u=s;while(u<s+d&&w[u-a])u++;let v=u;while(v<s+d&&!w[v-a])v++;if(v>u)S.push([u,c,v-u])}}
   for(const[s,i,d]of r0.S){let a=s;while(a<s+d&&inZ(a))a++;let b=a;while(b<s+d&&!inZ(b))b++;if(b>a)S.push([a,i,b-a])}
   S.sort((a,b)=>a[0]-b[0]);const bd=ch.map((_,i)=>{const v=S.filter(x=>x[1]===i).map(x=>x[2]).sort((a,b)=>a-b);return v.length?v[v.length>>1]:0});
