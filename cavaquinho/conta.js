@@ -29,7 +29,7 @@ const CT=(()=>{
 // junta o progresso de dois aparelhos: vale sempre o melhor de cada um
 function juntar(a,b){
   if(!b)return a;const mx=(x={},y={})=>{const o={...x};for(const k in y)o[k]=Math.max(+o[k]||0,+y[k]||0);return o},o={...a};
-  for(const k of['esc','p0','md','xd','want'])o[k]=mx(a[k],b[k]);o.les=[...new Set([...(a.les||[]),...(b.les||[])])].sort((x,y)=>x-y);o.xp=Math.max(a.xp||0,b.xp||0,Object.values(o.xd).reduce((x,y)=>x+y,0));
-  const da=a.days||{},db=b.days||{};o.days=(da.l||'')===(db.l||'')?((da.n||0)>=(db.n||0)?da:db):(da.l||'')>(db.l||'')?da:db;o.frz=Math.max(a.frz||0,b.frz||0);o.sk=Math.max(a.sk||0,b.sk||0);for(const k of['goal','name','ob','inst'])o[k]=a[k]??b[k];
+  for(const k of['esc','p0','md','xd','want','bt'])o[k]=mx(a[k],b[k]);o.les=[...new Set([...(a.les||[]),...(b.les||[])])].sort((x,y)=>x-y);o.xp=Math.max(a.xp||0,b.xp||0,Object.values(o.xd).reduce((x,y)=>x+y,0));
+  const da=a.days||{},db=b.days||{};o.days=(da.l||'')===(db.l||'')?((da.n||0)>=(db.n||0)?da:db):(da.l||'')>(db.l||'')?da:db;o.frz=Math.max(a.frz||0,b.frz||0);for(const k of['goal','name','ob','inst','skd'])o[k]=a[k]??b[k];
   o.songs={};for(const id of new Set([...Object.keys(a.songs||{}),...Object.keys(b.songs||{})]))o.songs[id]={pr:mx(a.songs?.[id]?.pr,b.songs?.[id]?.pr)};return o}
 if(typeof module!=='undefined')module.exports={juntar};
