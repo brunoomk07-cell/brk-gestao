@@ -840,7 +840,7 @@ function obUI(){
   const H=(m,t,d)=>`<div class="obm">${mascot(m)}</div><h1>${t}</h1><p>${d}</p>`,op=(k,b,d,on)=>`<button class="ins${on?' on':''}" data-ob="${k}"><span><b>${b}</b><small>${d}</small></span></button>`,N=4;
   $('obP').innerHTML=[0,1,2,3].map(i=>`<i class="${i<=obS?'on':''}"></i>`).join('');$('obK').hidden=!obS;
   $('obM').innerHTML=obS===0?H('festa','Oi! Eu sou o Zé Palheta','Vou te ensinar música tocando, um pouquinho por dia. Não precisa saber nada.')
-   :obS===1?H('feliz','Qual instrumento?','O cavaquinho abre a roda. Os outros estão a caminho.')+Object.entries(INST).map(([k,v])=>`<button class="ins${k===K?' on':''}" data-w="${k}">${inst(k)}<span><b>${v.n}</b><small>${k===K?'Aberto':st.want?.[k]?'Em breve. Você marcou este':'Em breve. Toque se quiser este'}</small></span>${ic(k===K||st.want?.[k]?'ok':'lock')}</button>`).join('')
+   :obS===1?H('feliz','Qual instrumento?','O cavaquinho abre a roda. Os outros estão a caminho.')+insL()
    :obS===2?H('feliz','Você já toca?','Assim a trilha começa no lugar certo.')+op('l0','Nunca toquei','Começa por segurar e afinar',obL===0)+op('l1','Sei alguns acordes','Começa pela batida',obL===1)+op('l5','Já toco','Começa pelo molho e pelo partido alto',obL===5)+op('l9','Não sei dizer','Faça um teste rápido. Ele acha o seu ponto',obL===9)
    :H('festa','Sua meta diária','Pouco todo dia vale mais que muito de vez em quando.')+GOALS.map(([v,n,d])=>op('g'+v,n,`${v} pontos por dia, ${d}`,goal()===v)).join('');
   $('obA').textContent=obS===0?'Começar':obS===3?(obL===9?'Fazer o teste':'Ir para a primeira lição'):'Continuar';$('obE').hidden=obS>0||!CT.has()}
@@ -860,6 +860,13 @@ async function ctGo(){
     if(ctM==='in')await CT.inn(e,p);$('ctP').value='';await entrou()}catch(x){ctUI(x.msg||'Não deu certo. Tente de novo.')}}
 async function entrou(){show('perfil');await sync();const h=rota().some(n=>n.d);if(h||st.ob){st.ob=1;save()}show(st.ob?'perfil':'ob')}
 $('ctF').onsubmit=e=>{e.preventDefault();ctGo()};$('ctS').onclick=()=>{ctM=ctM==='up'?'in':'up';ctUI()};$('ctX').onclick=()=>{ctM='lost';ctUI()};$('ctO').onclick=()=>CT.google();
+// ---- "Quero este": cada aparelho conta um voto por instrumento. Sem internet, o voto fica na fila
+const insL=()=>Object.entries(INST).map(([k,v])=>{const o=k===K,w=st.want?.[k];return`<button class="ins${o?' on':w?' qz':''}" data-w="${k}" ${o?'':`aria-pressed="${!!w}"`}>${inst(k)}<span><b>${v.n}</b><small>${o?'Aberto':w?'Voto anotado':'Em breve'}</small></span>${o?ic('ok'):`<em class="qr">${w?ic('ok')+'Quero':'Quero este'}</em>`}</button>`}).join('');
+let vB=0;
+async function votos(){if(vB||!CT.has()||!Object.keys(st.vq||{}).length)return;vB=1;try{st.vid??=crypto.randomUUID();save();for(const k of Object.keys(st.vq)){const q=st.vq[k];await CT.votar(st.vid,k,!!q);if(st.vq[k]===q)delete st.vq[k];save()}}catch(e){}finally{vB=0}}
+function votar(k){st.vq={...st.vq,[k]:st.want[k]?1:0};save();votos()}
+if(!st.vl){st.vl=1;for(const k in st.want||{})if(st.want[k])(st.vq??={})[k]=1;save()}
+setTimeout(votos,4000);addEventListener('online',votos);
 // o que vai para a conta: só progresso e escolhas. Cifra colada, gravação e MP3 ficam no aparelho
 const snap=()=>({v:1,xp:st.xp||0,xd:st.xd||{},days:st.days||null,frz:st.frz||0,goal:st.goal,name:st.name,ob:st.ob,skd:st.skd||null,inst:K,want:st.want||{},bt:st.bt||{},md:st.md||{},p0:st.p0||{},esc:st.esc||{},mm:st.mm||{},tr:st.tr||{},om:st.om||{},pt:st.pt||{},rvn:st.rvn||0,rd:st.rd||'',les:doneL(),songs:Object.fromEntries(Object.entries(st.songs).filter(([k,v])=>/^(fam|or|au)\d/.test(k)&&Object.keys(v.pr||{}).length).map(([k,v])=>[k,{pr:v.pr}]))});
 let syB=null;
@@ -891,7 +898,7 @@ const R={
     $('pfG').innerHTML=GOALS.map(([v,n])=>`<button data-gl="${v}" class="${v===goal()?'on':''}" aria-pressed="${v===goal()}">${n}<small>${v} pontos</small></button>`).join('');
     $('pfB').innerHTML=Object.keys(st.md||{}).slice(-3).map(m=>`<div class="md on"><svg viewBox="0 0 100 100" aria-hidden="true">${medal('#ffb84d','#b8641a')}</svg><b>${esc(m)}</b></div>`).join('')||'<p style="color:var(--mut);grid-column:1/-1">A primeira vem na sua primeira lição.</p>';$('pfO').hidden=!CT.on();mmFill();const cs=Object.keys(st.mm).filter(k=>k[0]==='c');$('pfA').innerHTML=cs.length?cs.map(k=>{const h=st.mm[k][0],p=lemb(k),n=p<.55||h<1?['Revisar','r']:h>=12?['Firme','f']:['Firmando',''];return`<button data-h="${esc(k.slice(2))}" class="${n[1]}"><b>${esc(k.slice(2))}</b><small>${n[0]}</small></button>`}).join(''):'<p style="color:var(--mut);grid-column:1/-1">Os acordes que você aprender aparecem aqui, com o que já firmou e o que pede revisão.</p>';$('lbT').value=st.lb||'19:00'},
   conta(){ctUI()},
-  inst(){$('inL').innerHTML=Object.entries(INST).map(([k,v])=>{const o=k===K,w=st.want?.[k];return`<button class="ins${o?' on':''}" data-w="${k}">${inst(k)}<span><b>${v.n}</b><small>${o?'Aberto':w?'Em breve. Você marcou este':'Em breve. Toque se quiser este'}</small></span>${ic(o?'ok':w?'ok':'lock')}</button>`}).join('')},
+  inst(){$('inL').innerHTML=insL()},
   course(){$('cL').innerHTML=rota().filter(n=>n.id[0]==='a').map((n,i)=>`<button class="it" data-l="${n.id.slice(1)}"><span>${i+1}. ${esc(n.t)}</span><em>${n.d?'Feita':''}</em></button>`).join('')},
   song(){load(S.id);stage=null;const x=nextN(),mx=ND.filter(n=>!n.w).length*3,s0=stars();$('sT').textContent=S.name;$('sA').textContent=S.artist||'';$('pb').style.width=s0/mx*100+'%';$('pt').textContent=`${s0} de ${mx} ★`;
     const T={r:'↓↑',m:'♪',d:'?',k5:'↓'},I={a:'hand',q:'bulb',p:'loop',f:'lib',t:'next',o:'fork',v:'play',j:'plus',F:'cup',G:'cup',k1:'user',k2:'fork',k3:'hand',k4:'lib'};
@@ -969,7 +976,7 @@ document.addEventListener('click',e=>{const t=q=>e.target.closest(q);let b;
   else if(b=t('[data-pbt]'))playB(+b.dataset.pbt);
   else if(b=t('[data-tn]'))tapT(+b.dataset.tn);
   else if(b=t('[data-gl]')){st.goal=+b.dataset.gl;save();R.perfil()}
-  else if(b=t('[data-w]')){const k=b.dataset.w;if(k===K){if(scr==='inst')show('home')}else{st.want={...st.want};if(st.want[k])delete st.want[k];else st.want[k]=1;save();scr==='inst'?R.inst():obUI()}}
+  else if(b=t('[data-w]')){const k=b.dataset.w;if(k===K){if(scr==='inst')show('home')}else{st.want={...st.want};if(st.want[k])delete st.want[k];else st.want[k]=1;votar(k);const y=scrollY;scr==='inst'?R.inst():obUI();scrollTo(0,y);document.querySelector(`[data-w="${k}"]`)?.focus({preventScroll:true})}}
   else if(b=t('[data-ob]')){const v=b.dataset.ob;if(v[0]==='l')obL=+v[1];else st.goal=+v.slice(1);obUI()}
   else if(b=t('[data-n]')){const n=ND.find(x=>x.id===b.dataset.n),x=nextN();if(!n)return;if(got(n)||n===x||!x||n.w)runN(n);else ask('','Pular para este desafio?','Os anteriores preparam a mão para ele. O recomendado agora é: '+ttl(x)+'.','Seguir a trilha',()=>runN(x),'Pular mesmo assim',()=>runN(n))}});
 document.querySelectorAll('[data-back]').forEach(b=>b.innerHTML=ic('back'));$('og').innerHTML=ic('gear');$('obK').innerHTML=ic('back');

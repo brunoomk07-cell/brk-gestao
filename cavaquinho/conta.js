@@ -18,6 +18,7 @@ const CT=(()=>{
     lost:email=>req('/auth/v1/recover?redirect_to='+encodeURIComponent(back()),{m:'POST',b:{email}}),
     async pass(password){await req('/auth/v1/user',{m:'PUT',t:await tok(),b:{password}})},
     async out(){const t=s?.a;keep(null);if(t)req('/auth/v1/logout?scope=local',{m:'POST',t}).catch(()=>{})},
+    votar:(p_aparelho,p_instrumento,p_quer)=>req('/rest/v1/rpc/votar',{m:'POST',b:{p_aparelho,p_instrumento,p_quer}}),
     async del(){await req('/rest/v1/rpc/apagar_conta',{m:'POST',t:await tok(),b:{}});keep(null)},
     async pull(){const t=await tok(),j=await req('/rest/v1/progresso?select=dados&id=eq.'+s.id,{t});return j?.[0]?.dados||null},
     async push(dados){const t=await tok();await req('/rest/v1/progresso?on_conflict=id',{m:'POST',t,h:{prefer:'resolution=merge-duplicates,return=minimal'},b:{id:s.id,dados,atualizado:new Date().toISOString()}})},

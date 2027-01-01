@@ -49,6 +49,7 @@ const INST={
   cavaco:{n:'Cavaquinho',open:OPEN,lab:'DGBD'},
   violao:{n:'Violão',open:[40,45,50,55,59,64],lab:'EADGBE'},
   teclado:{n:'Teclado',keys:1},
+  bateria:{n:'Bateria'},
   baixo:{n:'Baixo',open:[28,33,38,43],lab:'EADG'},
   guitarra:{n:'Guitarra',open:[40,45,50,55,59,64],lab:'EADGBE'},
   ukulele:{n:'Ukulele',open:[67,60,64,69],lab:'GCEA'}};
