@@ -1,7 +1,7 @@
 {
- "name": "Roda de cavaquinho",
- "short_name": "Cavaquinho",
- "description": "Aprenda cavaquinho do zero, acorde por acorde.",
+ "name": "Roda: aprenda música tocando",
+ "short_name": "Roda",
+ "description": "Lições curtas para aprender cavaquinho do zero, todo dia um pouco.",
  "lang": "pt-BR",
  "id": "/cavaquinho/",
  "start_url": "./",
