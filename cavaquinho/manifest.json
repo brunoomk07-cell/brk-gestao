@@ -1,7 +1,7 @@
 {
- "name": "Radiance: aprenda música tocando",
- "short_name": "Radiance",
- "description": "Lições curtas para aprender cavaquinho do zero, todo dia um pouco.",
+ "name": "Melodu: aprenda música tocando",
+ "short_name": "Melodu",
+ "description": "Lições curtas para aprender música tocando, um pouco por dia. Começa pelo cavaquinho.",
  "lang": "pt-BR",
  "id": "/cavaquinho/",
  "start_url": "./",
