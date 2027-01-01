@@ -31,5 +31,5 @@ function juntar(a,b){
   if(!b)return a;const mx=(x={},y={})=>{const o={...x};for(const k in y)o[k]=Math.max(+o[k]||0,+y[k]||0);return o},o={...a};
   for(const k of['esc','p0','md','xd','want','bt'])o[k]=mx(a[k],b[k]);o.les=[...new Set([...(a.les||[]),...(b.les||[])])].sort((x,y)=>x-y);o.xp=Math.max(a.xp||0,b.xp||0,Object.values(o.xd).reduce((x,y)=>x+y,0));
   const da=a.days||{},db=b.days||{};o.days=(da.l||'')===(db.l||'')?((da.n||0)>=(db.n||0)?da:db):(da.l||'')>(db.l||'')?da:db;o.frz=Math.max(a.frz||0,b.frz||0);for(const k of['goal','name','ob','inst','skd'])o[k]=a[k]??b[k];
-  o.songs={};for(const id of new Set([...Object.keys(a.songs||{}),...Object.keys(b.songs||{})]))o.songs[id]={pr:mx(a.songs?.[id]?.pr,b.songs?.[id]?.pr)};return o}
+  o.mm={...b.mm};for(const k in a.mm||{}){const q=o.mm[k],z=a.mm[k];if(!q||z[1]>q[1]||z[1]===q[1]&&z[2]>=q[2])o.mm[k]=z}o.tr={...b.tr,...a.tr};o.om={...b.om};for(const k in a.om||{}){const q=o.om[k],z=a.om[k];o.om[k]=q?[Math.max(q[0],z[0]),z[2]>=q[2]?z[1]:q[1],Math.max(z[2],q[2])]:z}o.pt=mx(a.pt,b.pt);o.rvn=Math.max(a.rvn||0,b.rvn||0);o.rd=(a.rd||'')>(b.rd||'')?a.rd:b.rd||'';o.songs={};for(const id of new Set([...Object.keys(a.songs||{}),...Object.keys(b.songs||{})]))o.songs[id]={pr:mx(a.songs?.[id]?.pr,b.songs?.[id]?.pr)};return o}
 if(typeof module!=='undefined')module.exports={juntar};
