@@ -117,7 +117,7 @@ const loadApi=()=>api||(api=new Promise((ok,no)=>{if(window.YT?.Player)return ok
 const vPlay=()=>!!M&&M.playing(),vNow=()=>M&&!first?M.now():lead;
 const manual=()=>mode==='me';
 const vMsg=t=>{$('vm').textContent=t;$('vm').hidden=!t};
-function killV(){const mm=micOff();if(mm)saveMic(mm).then(async x=>{if(!x)return;for(let i=0;i<40&&busyR.has(x.id);i++)await new Promise(r=>setTimeout(r,500));if(scr==='song'&&S?.id===x.id)selfFix(x.id)}).catch(()=>{});cancelAnimationFrame(raf);M=null;try{yt?.destroy()}catch(e){}yt=null;const v=$('mv');v.pause();v.removeAttribute('src');v.load();v.hidden=true;if(murl)URL.revokeObjectURL(murl);murl=null;$('vb').hidden=true;$('vf').innerHTML='<div id="yp"></div>'}
+function killV(){const mm=micOff();if(mm)saveMic(mm).then(async x=>{if(!x||st.songs[x.id]?.fila)return;for(let i=0;i<40&&busyR.has(x.id);i++)await new Promise(r=>setTimeout(r,500));if(scr==='song'&&S?.id===x.id)selfFix(x.id)}).catch(()=>{});cancelAnimationFrame(raf);M=null;try{yt?.destroy()}catch(e){}yt=null;const v=$('mv');v.pause();v.removeAttribute('src');v.load();v.hidden=true;if(murl)URL.revokeObjectURL(murl);murl=null;$('vb').hidden=true;$('vf').innerHTML='<div id="yp"></div>'}
 // monta a linha do tempo: marcada, encaixada pelo áudio ou estimada pela duração
 function timeline(dur){
   if(S.cal){setTl(S.cal.tl);total=dur||S.cal.end;belt();return}
@@ -158,7 +158,7 @@ async function here(i){
 }
 let tipT;const tip=t=>{$('yS').textContent=t;clearTimeout(tipT);tipT=setTimeout(()=>{if(scr==='play')goUI()},2600)};
 // histórico das calibragens, para achar erros depois. Guarda acordes e medidas, nunca a letra nem o som
-const VER='12',NAV=['home','escola','roda','tools'];
+const VER='13',NAV=['home','escola','roda','tools'];
 function note1(r,how,dur){
   const l={v:VER,d:new Date().toISOString().slice(0,16),id:S.id,n:S.name,how,dur:Math.round(dur||0),ok:!!good(r),ch:P.chords.join(' '),w:weights(P).join(' '),ln:P.out.map(o=>o.k==='sec'?'['+o.t+']':o.k==='ln'?o.seg.filter(g=>g.c!=null).length:'').filter(x=>x!=='').join(' '),fix:[]};
   if(r)Object.assign(l,{fit:+r.fit.toFixed(3),gain:+r.gain.toFixed(3),cover:+r.cover.toFixed(2),bpm:+r.bpm.toFixed(2),sh:r.sh,m:r.m,ph:r.ph,b0:r.b0,q:r.q,tl:r.tl.map(x=>x.join(':')).join(' ')});
@@ -182,9 +182,9 @@ async function report(){
 // ---- raio X: o que o app entendeu de cada música e onde ainda tem dúvida
 function xray(id){
   const s=get(id),c=s.cal,Q=parse(s.raw).out,tx=n=>Q[n].seg.map(g=>g.t||'').join('').toLowerCase().replace(/[^a-zà-ú]/g,''),sg=[...new Set(Q.map((l,n)=>l.k==='ln'?tx(n):'').filter(x=>x.length>3))];
-  if(!c?.tl?.length)return{k:0,t:'Falta ouvir a música',d:[]};if(busyR.has(id)||needs(id))return{k:1,t:'Revisando...',d:[]};
+  if(s.fila)return{k:1,t:'Gravação guardada. Ouvindo a letra, deixe o app aberto',d:[]};if(!c?.tl?.length)return{k:0,t:'Falta ouvir a música',rec:1,d:[]};if(busyR.has(id)||needs(id))return{k:1,t:'Revisando...',d:[]};
   const end=c.dur||c.end,d=[],oc=c.oc||[],hd=new Set(oc.map(q=>tx(q.n))),miss=sg.filter(x=>!hd.has(x)).length,w=(t,x,g)=>d.push({t,x,g});
-  if(!oc.length)return{k:1,t:'Falta ouvir a letra: toque com a música mais uma vez',d:[{t:null,x:'Esta foi gravada antes de eu aprender a ouvir a letra. Abra a música e toque com a gravação uma vez, inteira, com o som alto. Eu refaço sozinho.',g:1}]};
+  if(!oc.length)return{k:1,t:'Falta ouvir a letra',rec:1,d:[{t:null,x:'Toque em Gravar agora e deixe a música tocar inteira, com o som alto e sem fone. No fim eu mostro o resultado.',g:1}]};
   const pr={};oc.forEach((q,i)=>{const p=oc[i-1];if(p&&q.a-p.a<14)(pr[tx(p.n)+'|'+tx(q.n)]??=[]).push([q.a-p.a,i])});const okR=new Set();for(const k in pr){const v=pr[k].map(x=>x[0]).sort((a,b)=>a-b),m=v[v.length>>1];if(v.length>1)for(const[x,i]of pr[k])if(Math.abs(x-m)<=.5)okR.add(oc[i])}const dv=q=>q.c<-.8&&!okR.has(q)&&(q.c<-1.05||q.b-q.a>3);
   const R1=c.rest||[],f=oc[0].a,l=oc[oc.length-1].b,c0=(c.tl.find(x=>x[1]>=0)||[0])[0];
   if(f>5)w(Math.max(0,c0-3),c0>4?`Começo: acordes entram em ${mmss(c0)}, letra em ${mmss(f)}`:`Começo: introdução até ${mmss(f)}`);
@@ -195,7 +195,7 @@ function xray(id){
   return{k:pc>=.85&&bad<.12?3:pc>=.6?2:1,t:pc>=.85&&bad<.12?`Encaixada: ${oc.length} versos no tempo`:pc>=.6?'Quase lá: confira os pontos amarelos':'Com dúvida: a letra colada pode ser de outra versão',d};
 }
 function rxUI(){const L=Object.keys(st.songs).filter(k=>st.songs[k].raw),op=new Set([...document.querySelectorAll('#rxL details[open]')].map(e=>e.dataset.x));
-  $('rxL').innerHTML=L.map(id=>{const x=xray(id);return`<details class="fz rx" data-x="${esc(id)}" ${op.has(id)?'open':''}><summary><span><h2>${esc(get(id).name)}</h2><small>${esc(x.t)}</small></span><b class="k${x.k}" aria-hidden="true">${['–','?','≈','✓'][x.k]}</b></summary>${x.d.map(q=>q.t!=null?`<button class="it${q.g?' du':''}" data-xs="${esc(id)}" data-t="${q.t}"><span>${esc(q.x)}</span><em>Ouvir</em></button>`:`<p class="${q.g?'du':''}">${esc(q.x)}</p>`).join('')}<button class="lk" data-xo="${esc(id)}">Abrir a música</button></details>`}).join('')||'<p style="color:var(--mut)">Nenhuma música com cifra ainda.</p>';$('rxS').hidden=!L.length}
+  $('rxL').innerHTML=L.map(id=>{const x=xray(id);return`<details class="fz rx" data-x="${esc(id)}" ${op.has(id)?'open':''}><summary><span><h2>${esc(get(id).name)}</h2><small>${esc(x.t)}</small></span><b class="k${x.k}" aria-hidden="true">${['–','?','≈','✓'][x.k]}</b></summary>${x.d.map(q=>q.t!=null?`<button class="it${q.g?' du':''}" data-xs="${esc(id)}" data-t="${q.t}"><span>${esc(q.x)}</span><em>Ouvir</em></button>`:`<p class="${q.g?'du':''}">${esc(q.x)}</p>`).join('')}${x.rec&&SITE?`<button class="cta" data-xr="${esc(id)}">Gravar agora</button>`:''}<button class="lk" data-xo="${esc(id)}">Abrir a música</button></details>`}).join('')||'<p style="color:var(--mut)">Nenhuma música com cifra ainda.</p>';$('rxS').hidden=!L.length}
 // guarda o que o app aprendeu ouvindo: tempo, ordem dos trechos, tom e andamento
 const good=r=>r&&r.fit>.16&&r.gain>.22&&r.cover>.45;
 // janela do trecho dentro da gravação: a primeira vez em que ele toca por inteiro
@@ -277,7 +277,9 @@ function mixE(L){const T=Math.max(...L.map(e=>e.T)),C=[],N=Math.max(...L.map(e=>
 function mixW(L){const G=L.filter(e=>e.w);if(!G.length)return null;if(G.length===1)return{w:G[0].w,wT:G[0].wT};const T=Math.max(...G.map(e=>e.wT)),n=G[0].w.length/G[0].wT,w=new Uint8Array(T*n).fill(200);for(let t=0;t<T;t++){const H=G.filter(e=>t<e.wT);for(let k=0;k<n;k++){let s=0;for(const e of H)s+=e.w[t*n+k];w[t*n+k]=H.length?s/H.length:200}}return{w,wT:T}}
 // ---- ouvido de letra: rede neural que roda no próprio aparelho
 let ow=null;
-function words(x,say,only){return new Promise((y,n)=>{try{ow??=new Worker('ouvir.js')}catch(e){n(e);return}ow.onmessage=e=>{const d=e.data;if(d.k==='fim')y({w:d.w,wT:d.wT});else if(d.k==='pronto')y({});else if(d.k==='erro'){ow.terminate();ow=null;n(Error(d.e))}else say?.(d.k,d.p)};ow.onerror=e=>{ow?.terminate();ow=null;n(Error(e.message||'ouvido'))};only?ow.postMessage({only:1}):ow.postMessage({x},[x.buffer])})}
+let wq1=Promise.resolve();
+function words(x,say,only){const r=wq1.then(()=>words1(x,say,only));wq1=r.catch(()=>{});return r}
+function words1(x,say,only){return new Promise((y,n)=>{try{ow??=new Worker('ouvir.js')}catch(e){n(e);return}ow.onmessage=e=>{const d=e.data;if(d.k==='fim')y({w:d.w,wT:d.wT});else if(d.k==='pronto')y({});else if(d.k==='erro'){ow.terminate();ow=null;n(Error(d.e))}else say?.(d.k,d.p)};ow.onerror=e=>{ow?.terminate();ow=null;n(Error(e.message||'ouvido'))};only?ow.postMessage({only:1}):ow.postMessage({x},[x.buffer])})}
 const wSay=(k,p)=>k==='baixar'?`Baixando o ouvido de letra: ${Math.round(p*100)}% de 131 MB`:k==='abrir'?'Preparando o ouvido de letra...':`Ouvindo as palavras do cantor: ${Math.round(p*100)}%`;
 const askW=()=>new Promise(y=>{if(!SITE||st.wd!=null){y(SITE&&st.wd===1);return}ask('Só uma vez','Baixar o ouvido de letra?','Com ele o app entende as palavras cantadas e encaixa cada verso na hora certa. São 131 MB, e fica guardado no aparelho. Use o Wi-Fi.','Baixar',()=>{st.wd=1;save();y(true)},'Agora não',()=>{y(false)})});
 async function wordsOf(x,say){if(!await askW())return{};try{return await words(x,say)}catch(e){st.we=String(e).slice(0,140);save();return{}}}
@@ -331,8 +333,23 @@ async function selfFix(id,force){
 const needs=id=>{const s=st.songs[id];return!!(s?.raw&&(s.rv||(s.cal||s.au)&&s.alg!==VER))};
 // ao abrir o app, revisa sozinho tudo o que tem novidade
 async function autoFix(){for(const id in PRONTAS){const s=st.songs[id];if(s?.raw&&(!s.cal||s.cal.how==='pronta')&&s.alg!==VER)useMap(id)}for(const id of Object.keys(st.songs).filter(needs)){while(scr==='play'||scr==='game'||scr==='learn')await new Promise(r=>setTimeout(r,1500));await selfFix(id)}}
+// Primeiro guarda o que ouviu; só depois vai entender a letra, que demora. Se o app fechar no meio, retoma ao abrir.
+const QK=id=>id+'#fila';
 async function saveMic(m,say){
-  if(!m||m.got<40||!loud(m))return null;frames(m);const sx=m.x.subarray(0,m.top),on=await onsets(sx);const W=m.bg&&st.wd!==1?{}:await wordsOf(m.x16,say);await keepEar(m.id,m.C,on,{...W,how:'mic',dur:m.dur,bg:m.bg?1:0,...(m.bg?{}:packV(await voiceEnv(sx,sx)))});put(m.id,{rv:1});return m}
+  if(!m||m.got<40||!loud(m))return null;frames(m);const sx=m.x.subarray(0,m.top),u=Date.now(),on=await onsets(sx),V=m.bg?{}:packV(await voiceEnv(sx,sx)),lt=!(m.bg&&st.wd!==1);
+  await keepEar(m.id,m.C,on,{how:'mic',dur:m.dur,bg:m.bg?1:0,u,...V});
+  if(lt){const k=Math.min(m.x16.length,Math.ceil(m.top/SRA*VS)),x=new Int16Array(k);let mx=1e-6;for(let i=0;i<k;i++)mx=Math.max(mx,Math.abs(m.x16[i]));for(let i=0;i<k;i++)x[i]=m.x16[i]/mx*32000;await idb('readwrite',o=>o.put({x,mx,u},QK(m.id)));put(m.id,{fila:1});if(m.bg)queue();else await unq(m.id,say)}
+  put(m.id,{rv:1});return m}
+// entende a letra de uma gravação guardada e junta ao mapa dela
+async function unq(id,say){
+  const q=await idb('readonly',o=>o.get(QK(id)));if(!q){put(id,{fila:0});return}
+  const W=await wordsOf(Float32Array.from(q.x,v=>v/32000*q.mx),say);if(!W.w){const n=(st.songs[id]?.fila||1)+1;put(id,{fila:n>3?0:n});if(n>3)await idb('readwrite',o=>o.delete(QK(id)));return}
+  const L=await idb('readonly',o=>o.get(EK(id)))||[],e=L.find(x=>x.u===q.u);if(e){Object.assign(e,W);await idb('readwrite',o=>o.put(L,EK(id)))}
+  const q2=await idb('readonly',o=>o.get(QK(id)));if(q2?.u===q.u){await idb('readwrite',o=>o.delete(QK(id)));put(id,{fila:0,rv:1})}}
+let qOn=false;const calm=async()=>{while(['play','game','learn'].includes(scr))await new Promise(r=>setTimeout(r,1000))};
+async function queue(){
+  if(qOn)return;qOn=true;const tried={};try{for(;;){const id=Object.keys(st.songs).find(k=>st.songs[k].fila&&!tried[k]);if(!id)break;tried[id]=1;await calm();const nm=get(id).name,T='Ouvindo a letra';upd({t:T,d:nm+': deixe o app aberto',p:0});
+    await unq(id,(k,p)=>upd({t:T,d:nm+': '+(k==='ouvir'?Math.round(p*100)+'%. Deixe o app aberto':wSay(k,p)),p:p||0}));if(scr==='raiox')rxUI();await calm();await selfFix(id);if(scr==='raiox')rxUI()}}catch(e){upd(null)}qOn=false}
 async function micDone(){
   const m=micOff();if(!m||m.id!==S.id)return false;$('dW').showModal();$('wT').textContent='Guardando o que ouvi e conferindo o encaixe...';$('wB').style.width='15%';let ok=false;
   try{if(await saveMic(m,(k,p)=>{$('wT').textContent=wSay(k,p);$('wB').style.width=Math.round((p||0)*100)+'%'})){const r=await revise(m.id,(p,a,n)=>{$('wT').textContent=doing(p,a,n);$('wB').style.width=15+p*80+'%'});ok=!!r?.ok;S=get(m.id)}}catch(e){}
@@ -672,7 +689,7 @@ $('save').onclick=()=>{const id=pid||'u'+Date.now(),o=st.songs[id]||{},raw=$('ra
 $('rv').onclick=()=>{if(M&&!first)fixNow()};$('wr').onclick=()=>{if(M&&!first)lost()};$('pe').onclick=()=>{if(!$('play').classList.contains('peek'))peeks++;$('play').classList.add('peek')};
 $('og').onclick=()=>{$('ez').textContent=isEasy()?'Usar os acordes completos da cifra':'Usar acordes mais fáceis';$('rc').hidden=!S.cal;$('ls').hidden=!SITE;$('wd').hidden=!SITE;$('wd').textContent=st.wd===1?'Ouvido de letra: ligado':'Ligar o ouvido de letra (131 MB)';$('ls').textContent=st.lst===0?'Ouvir e se corrigir enquanto toca: desligado':'Ouvir e se corrigir enquanto toca: ligado';$('cv').hidden=!SITE&&!S.au;$('sc').hidden=!(S.au&&S.yt&&SITE);$('sc').textContent=S.src==='au'?'Tocar pelo vídeo do YouTube':'Tocar pelo arquivo, sem vídeo';$('rp').hidden=!(st.log||[]).some(x=>x.id===S.id);$('dO').showModal()};
 $('dO').onclick=e=>{if(e.target.closest('button')||e.target===$('dO'))$('dO').close()};
-$('rp').onclick=report;$('rxS').onclick=report;$('rxL').onclick=e=>{const b=e.target.closest('[data-xs]'),o=e.target.closest('[data-xo]');if(o)openSong(o.dataset.xo);if(b){load(b.dataset.xs);stage=null;goAt=+b.dataset.t;openPlay('vid')}};$('cv').onclick=pick;$('re').onclick=()=>paste(S.id,S.raw);$('sc').onclick=()=>{put(S.id,{src:S.src==='au'?'yt':'au'});show('song')};
+$('rp').onclick=report;$('rxS').onclick=report;$('rxL').onclick=e=>{const b=e.target.closest('[data-xs]'),o=e.target.closest('[data-xo]'),r=e.target.closest('[data-xr]');if(r){load(r.dataset.xr);stage=null;S.wm=1;openPlay('vid');return}if(o)openSong(o.dataset.xo);if(b){load(b.dataset.xs);stage=null;goAt=+b.dataset.t;openPlay('vid')}};$('cv').onclick=pick;$('re').onclick=()=>paste(S.id,S.raw);$('sc').onclick=()=>{put(S.id,{src:S.src==='au'?'yt':'au'});show('song')};
 $('fx').onclick=async()=>{const id=S.id;put(id,{rv:1});if((await idb('readonly',o=>o.get(EK(id))))?.length||S.au)selfFix(id,1);else prep(()=>runN(ND[ND.length-1],1))};$('wd').onclick=()=>{st.wd=st.wd===1?0:1;save();if(st.wd===1){const id=S.id,T='Ouvido de letra';upd({t:T,d:'Começando a baixar...',p:0});words(null,(k,p)=>upd({t:T,d:wSay(k,p),p:p||0}),1).then(()=>{upd({ok:1,t:'Ouvido de letra pronto',d:'Agora eu entendo as palavras cantadas.'});for(const k in st.songs)if(st.songs[k].au)st.songs[k].alg='';save();if(st.songs[id]?.au)selfFix(id,1)}).catch(e=>{st.wd=0;st.we=String(e).slice(0,140);save();upd({ok:1,t:'Não consegui ligar o ouvido de letra',d:'Confira a internet e o espaço no aparelho e tente de novo. ('+st.we+')'})})}};$('ls').onclick=()=>{st.lst=st.lst===0?1:0;save()};
 $('rc').onclick=()=>{idb('readwrite',o=>o.delete(EK(S.id)));put(S.id,{cal:null,et:null,bd:null,an:[],off:0,tv:VER});S=get(S.id);show('song');prep(()=>runN(ND[ND.length-1],1))};
 $('ez').onclick=()=>{put(S.id,{easy:!isEasy()});show('song')};
@@ -713,5 +730,5 @@ $('uX').onclick=()=>upd(null);
 $('tG').onclick=tunGo;$('oG').onclick=somGo;$('oH').onclick=()=>hearC('G');$('oU').onclick=()=>{st.som=st.som===0?1:0;save();buf=null;somUI()};$('oE').onclick=somSend;$('mG').onclick=mGo;$('mR').oninput=()=>mSet(+$('mR').value);$('mL').onclick=()=>mSet(mB-1);$('mU').onclick=()=>mSet(mB+1);$('mZ').onclick=()=>{mS=!mS;mUI()};
 $('mA').onclick=()=>{const t=performance.now();mP=mP.filter(x=>t-x<2500);mP.push(t);if(mP.length>2)mSet(60000*(mP.length-1)/(t-mP[0]))};
 const rGo=m=>{const C=volta(rV,rK),L=[...C,...C,...(C.length<8?[...C,...C]:[])];stage={ty:m==='auto'?'loop':'e',back:'roda',cb:(k,d)=>ask('',m==='auto'?'Volta completa!':'Muito bem!',d||'Repita até a mão ir sozinha. Depois mude de tom.','De novo',()=>rGo(m),'Subir um tom',()=>{rK=(rK+2)%12;rGo(m)},'Voltar',()=>{stage=null;show('roda')})};if(m==='auto')speed=.8;const s0=stage;playCh(`${VOLTAS[rV].n} de ${SH[rK]}${rV==='m'?'m':''}`,L,m);stage=s0};
-$('rA').onclick=()=>rGo('auto');$('rE').onclick=()=>rGo('me');autoFix();
+$('rA').onclick=()=>rGo('auto');$('rE').onclick=()=>rGo('me');queue().then(autoFix);
 }
