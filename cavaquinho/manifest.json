@@ -3,7 +3,7 @@
  "short_name": "Cavaquinho",
  "description": "Aprenda cavaquinho do zero, acorde por acorde.",
  "lang": "pt-BR",
- "id": "./",
+ "id": "/cavaquinho/",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
@@ -27,5 +27,10 @@
    "type": "image/png",
    "purpose": "maskable"
   }
- ]
+ ],
+ "categories": [
+  "music",
+  "education"
+ ],
+ "dir": "ltr"
 }

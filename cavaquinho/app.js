@@ -158,7 +158,7 @@ async function here(i){
 }
 let tipT;const tip=t=>{$('yS').textContent=t;clearTimeout(tipT);tipT=setTimeout(()=>{if(scr==='play')goUI()},2600)};
 // histórico das calibragens, para achar erros depois. Guarda acordes e medidas, nunca a letra nem o som
-const VER='13',NAV=['home','escola','roda','tools'];
+const VER='14',NAV=['home','escola','roda','tools'];
 function note1(r,how,dur){
   const l={v:VER,d:new Date().toISOString().slice(0,16),id:S.id,n:S.name,how,dur:Math.round(dur||0),ok:!!good(r),ch:P.chords.join(' '),w:weights(P).join(' '),ln:P.out.map(o=>o.k==='sec'?'['+o.t+']':o.k==='ln'?o.seg.filter(g=>g.c!=null).length:'').filter(x=>x!=='').join(' '),fix:[]};
   if(r)Object.assign(l,{fit:+r.fit.toFixed(3),gain:+r.gain.toFixed(3),cover:+r.cover.toFixed(2),bpm:+r.bpm.toFixed(2),sh:r.sh,m:r.m,ph:r.ph,b0:r.b0,q:r.q,tl:r.tl.map(x=>x.join(':')).join(' ')});
@@ -192,7 +192,7 @@ function xray(id){
   oc.filter(dv).slice(0,6).forEach(q=>w(Math.max(0,q.a-2),`Confira o verso em ${mmss(q.a)}`,1));
   if(end-l>6)w(Math.max(0,l-3),`Final: a letra acaba em ${mmss(l)}, a música em ${mmss(end)}`);
   if(miss)w(null,`${miss} de ${sg.length} versos diferentes da cifra não foram reconhecidos na gravação`,1);const pc=1-miss/(sg.length||1),bad=oc.filter(dv).length/oc.length;
-  return{k:pc>=.85&&bad<.12?3:pc>=.6?2:1,t:pc>=.85&&bad<.12?`Encaixada: ${oc.length} versos no tempo`:pc>=.6?'Quase lá: confira os pontos amarelos':'Com dúvida: a letra colada pode ser de outra versão',d};
+  if(c.est)return{k:3,t:`Encaixada pelos acordes: ${oc.length} versos`,d};return{k:pc>=.85&&bad<.12?3:pc>=.6?2:1,t:pc>=.85&&bad<.12?`Encaixada: ${oc.length} versos no tempo`:pc>=.6?'Quase lá: confira os pontos amarelos':'Com dúvida: a letra colada pode ser de outra versão',d};
 }
 function rxUI(){const L=Object.keys(st.songs).filter(k=>st.songs[k].raw),op=new Set([...document.querySelectorAll('#rxL details[open]')].map(e=>e.dataset.x));
   $('rxL').innerHTML=L.map(id=>{const x=xray(id);return`<details class="fz rx" data-x="${esc(id)}" ${op.has(id)?'open':''}><summary><span><h2>${esc(get(id).name)}</h2><small>${esc(x.t)}</small></span><b class="k${x.k}" aria-hidden="true">${['–','?','≈','✓'][x.k]}</b></summary>${x.d.map(q=>q.t!=null?`<button class="it${q.g?' du':''}" data-xs="${esc(id)}" data-t="${q.t}"><span>${esc(q.x)}</span><em>Ouvir</em></button>`:`<p class="${q.g?'du':''}">${esc(q.x)}</p>`).join('')}${x.rec&&SITE?`<button class="cta" data-xr="${esc(id)}">Gravar agora</button>`:''}<button class="lk" data-xo="${esc(id)}">Abrir a música</button></details>`}).join('')||'<p style="color:var(--mut)">Nenhuma música com cifra ainda.</p>';$('rxS').hidden=!L.length}
@@ -332,7 +332,7 @@ async function selfFix(id,force){
 }
 const needs=id=>{const s=st.songs[id];return!!(s?.raw&&(s.rv||(s.cal||s.au)&&s.alg!==VER))};
 // ao abrir o app, revisa sozinho tudo o que tem novidade
-async function autoFix(){for(const id in PRONTAS){const s=st.songs[id];if(s?.raw&&(!s.cal||s.cal.how==='pronta')&&s.alg!==VER)useMap(id)}for(const id of Object.keys(st.songs).filter(needs)){while(scr==='play'||scr==='game'||scr==='learn')await new Promise(r=>setTimeout(r,1500));await selfFix(id)}}
+async function autoFix(){for(const id in PRONTAS){const s=st.songs[id];if(s?.raw&&(!s.cal||s.cal.how==='pronta'||!s.cal.oc?.length&&!s.an?.length)&&s.alg!==VER)useMap(id)}for(const id of Object.keys(st.songs).filter(needs)){while(scr==='play'||scr==='game'||scr==='learn')await new Promise(r=>setTimeout(r,1500));await selfFix(id)}}
 // Primeiro guarda o que ouviu; só depois vai entender a letra, que demora. Se o app fechar no meio, retoma ao abrir.
 const QK=id=>id+'#fila';
 async function saveMic(m,say){
